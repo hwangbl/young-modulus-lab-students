@@ -2,18 +2,18 @@
   'use strict';
 
   // This exercise has its own state and never writes into real laboratory data.
-  var VERSION = 'adjustment-practice-20261130-v1';
+  var VERSION = 'adjustment-practice-20261130-v2';
   var serial = 0;
   var DEG = Math.PI / 180;
   var PX_PER_MM = 6;
   var PARAMS = {
     platformHeight: [-8, 8, .1, '平台高度差', 'mm', 0],
     columnOffset: [-4, 4, .1, '下夹头横向偏心', 'mm', 0],
-    mirrorPitch: [-4, 4, .05, '镜面俯仰', '°', 2],
+    mirrorPitch: [-4, 4, .05, '光杠杆镜面俯仰', '°', 2],
     telescopeHeight: [-40, 40, .5, '望远镜高度差', 'mm', 3],
     telescopeYaw: [-3, 3, .05, '望远镜水平转角', '°', 3],
     telescopePitch: [-3, 3, .05, '望远镜俯仰', '°', 3],
-    baseShift: [-40, 40, .5, '镜尺组横向位置', 'mm', 3],
+    baseShift: [-40, 40, .5, '望远镜与支架左右移动', 'mm', 3],
     rulerHeight: [-60, 60, .5, '标尺高度', 'mm', 3],
     eyepiece: [0, 100, 1, '目镜调焦', '', 4],
     objectiveFocus: [0, 100, .2, '物镜调焦', '', 5],
@@ -41,7 +41,7 @@
   function escape(text) { return String(text).replace(/[&<>"']/g, function (s) { return ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[s]; }); }
   function initial() {
     return {
-      step: 0, preloaded: false, seqIndex: 0, settled: true, done: false,
+      step: 0, maxStep: 0, preloaded: false, seqIndex: 0, settled: true, done: false,
       entry: '', note: '', recorded: false, records: { up: {}, down: {} },
       eyeRange: { minX: 0, maxX: 0, minY: 0, maxY: 0 },
       adjustment: { platformHeight: 5.5, columnOffset: 4, leverPlaced: false,
@@ -131,20 +131,30 @@
     host.classList.add('yadj');
     host.innerHTML = '<div class="yadj-intro"><div><p class="yadj-eyebrow">FROM SETUP TO READING</p><h2>亲手调好，再开始测量</h2><p>逐个操作真实仪器上的调节点，观察三维装置和目镜视野一起变化。</p></div><button type="button" class="yadj-quiet" data-adj-action="reset">恢复未调状态</button></div>' +
       '<ol class="yadj-steps" aria-label="实验调节流程">' + STEPS.map(function (step, i) { return '<li data-adj-step="' + i + '"><span>' + (i + 1) + '</span><b>' + step[0] + '</b><small></small></li>'; }).join('') + '</ol>' +
-      '<div class="yadj-layout"><div class="yadj-observations"><section class="yadj-model-panel" aria-label="装置调节模型"><div data-adj-viewer></div><p class="yadj-camera-note">三维缩放只改变观察画面的大小；目镜和物镜调焦在右侧操作。伸长显示放大，读数保持真实数量级。</p></section>' +
+      '<div class="yadj-layout"><div class="yadj-observations"><section class="yadj-model-panel" aria-label="装置调节模型"><div class="yadj-model-actions" role="group" aria-label="装置调节入口"><button type="button" data-adj-action="adjust-lever" aria-controls="' + uid + '-controls">调整光杠杆</button><button type="button" data-adj-action="move-stand" aria-controls="' + uid + '-controls">移动望远镜与支架</button></div><p class="yadj-model-feedback" data-adj-model-feedback role="status" aria-live="polite" hidden></p><div data-adj-viewer></div><p class="yadj-camera-note">三维缩放只改变观察画面的大小；镜面侧轴和支架平移可从模型上方入口调整。伸长显示放大，读数保持真实数量级。</p></section>' +
       '<section class="yadj-scope-panel"><div class="yadj-section-title"><div><p class="yadj-eyebrow">EYEPIECE VIEW</p><h3>目镜视野</h3></div><span data-adj-scope-badge></span></div><div class="yadj-scope-body"><div class="yadj-scope" data-adj-scope></div><div class="yadj-scope-caption"><p data-adj-scope-note></p><dl><div><dt>叉丝</dt><dd data-adj-reticle></dd></div><div><dt>标尺像</dt><dd data-adj-image></dd></div><div><dt>视差</dt><dd data-adj-parallax></dd></div></dl><p class="yadj-subtle">细刻度 1 mm，估读到 0.1 mm。模拟刻度沿用课程的零点约定。</p></div></div></section></div>' +
-      '<section class="yadj-control-panel" aria-labelledby="' + uid + '-title"><div data-adj-controls></div><p class="yadj-feedback" data-adj-feedback role="status" aria-live="polite"></p><div class="yadj-actions"><button type="button" class="yadj-primary" data-adj-action="next"></button><button type="button" class="yadj-secondary" data-adj-action="guide">示范本步</button></div><details class="yadj-settings"><summary>已锁定的调节与模拟参数</summary><div data-adj-locks></div><p>L = 0.800 m，D = 1.500 m，b = 70.0 mm，d = 0.600 mm，Y = 200 GPa，g = 9.79 m/s²。</p><p>ΔL = (m − 2)gL / (YS)，Δn ≈ 2DΔL / b。调焦的清晰度和视差为定性教学模拟；伸长与位移按上述参数计算。</p></details></section></div>' +
+      '<section id="' + uid + '-controls" class="yadj-control-panel" aria-labelledby="' + uid + '-title"><div data-adj-controls></div><p class="yadj-feedback" data-adj-feedback role="status" aria-live="polite"></p><div class="yadj-actions"><button type="button" class="yadj-primary" data-adj-action="next"></button><button type="button" class="yadj-secondary" data-adj-action="guide">示范本步</button></div><details class="yadj-settings"><summary>已锁定的调节与模拟参数</summary><div data-adj-locks></div><p>L = 0.800 m，D = 1.500 m，b = 70.0 mm，d = 0.600 mm，Y = 200 GPa，g = 9.79 m/s²。</p><p>ΔL = (m − 2)gL / (YS)，Δn ≈ 2DΔL / b。调焦的清晰度和视差为定性教学模拟；伸长与位移按上述参数计算。</p></details></section></div>' +
       '<section class="yadj-record-panel" data-adj-record-panel hidden><div class="yadj-section-title"><div><p class="yadj-eyebrow">PRACTICE RECORD</p><h3>本轮加减载记录</h3></div><span data-adj-count>0 / 16</span></div><p>独立练习记录；不会自动写入“数据处理”的实测数据。</p><div class="yadj-table-wrap"><table><caption>2–9 kg 各记录加载、减载一次；10 kg 无读数行</caption><thead><tr><th>总质量 / kg</th><th>加载 / mm</th><th>减载 / mm</th><th>平均 / mm</th></tr></thead><tbody data-adj-table></tbody></table></div><div class="yadj-complete" data-adj-complete hidden></div></section>';
     var $ = function (selector) { return host.querySelector(selector); };
     var controls = $('[data-adj-controls]'), feedback = $('[data-adj-feedback]'), scope = $('[data-adj-scope]');
     var next = $('[data-adj-action="next"]'), guide = $('[data-adj-action="guide"]');
+    var shortcutNotice = '';
     if (global.YoungApparatus3D && global.YoungApparatus3D.mount) {
       viewer = global.YoungApparatus3D.mount($('[data-adj-viewer]'), { mass: 2, adjustment: clone(state.adjustment), assetBase: options.assetBase || 'assets/', assetMap: options.assetMap });
     } else $('[data-adj-viewer]').innerHTML = '<p class="yadj-fallback">三维模型暂不可用；仍可练习调节顺序与目镜观察。</p>';
 
     function slider(key, help) {
       var p = PARAMS[key], value = state.adjustment[key], id = uid + '-' + key;
-      return '<label class="yadj-slider" for="' + id + '"><span><b>' + p[3] + '</b><output data-adj-output="' + key + '">' + format(key, value) + '</output></span><input id="' + id + '" data-adj-param="' + key + '" type="range" min="' + p[0] + '" max="' + p[1] + '" step="' + p[2] + '" value="' + value + '" aria-label="' + p[3] + '"><small>' + help + '</small></label>';
+      var html = '<label class="yadj-slider" for="' + id + '"><span><b>' + p[3] + '</b><output data-adj-output="' + key + '">' + format(key, value) + '</output></span><input id="' + id + '" data-adj-param="' + key + '" type="range" min="' + p[0] + '" max="' + p[1] + '" step="' + p[2] + '" value="' + value + '" aria-label="' + p[3] + '"><small>' + help + '</small></label>';
+      if (key === 'baseShift' || key === 'mirrorPitch') {
+        var distance = key === 'baseShift' ? 2 : .1;
+        var labels = key === 'baseShift' ? ['← 向左 2 mm', '向右 2 mm →'] : ['− 0.1°', '＋ 0.1°'];
+        var names = key === 'baseShift' ? ['望远镜与支架向左移动 2 毫米', '望远镜与支架向右移动 2 毫米'] : ['减小镜面侧轴俯仰 0.1 度', '增大镜面侧轴俯仰 0.1 度'];
+        html += '<div class="yadj-nudges" role="group" aria-label="' + p[3] + '微调">' + [-1, 1].map(function (sign, i) {
+          return '<button type="button" data-adj-action="nudge" data-adj-nudge="' + key + '" data-adj-delta="' + (sign * distance) + '" aria-label="' + names[i] + '">' + labels[i] + '</button>';
+        }).join('') + '</div>';
+      }
+      return html;
     }
     function format(key, value) {
       var p = PARAMS[key], digits = p[2] >= 1 ? 0 : p[2] >= .1 ? 1 : 2;
@@ -154,8 +164,8 @@
       var s = state.step, body = '<p class="yadj-eyebrow">STEP ' + String(s + 1).padStart(2, '0') + ' / 08</p><h3 id="' + uid + '-title" tabindex="-1">' + STEPS[s][0] + '</h3><p class="yadj-instruction">' + STEPS[s][1] + '</p>';
       if (s === 0) body += '<button type="button" class="yadj-setup-button" data-adj-action="preload" aria-pressed="' + state.preloaded + '">' + (state.preloaded ? '✓ 已确认总质量 2 kg 预载' : '确认总质量 2 kg 预载') + '</button>' + slider('platformHeight', '零位表示平台与下夹头顶面等高。') + slider('columnOffset', '圆柱应处于孔内中央，不能与孔壁摩擦。');
       if (s === 1) body += '<div class="yadj-contact-sketch" aria-label="三足接触关系"><span>前足 A · 固定平台</span><span>前足 B · 固定平台</span><b>前足连线：转轴</b><span>后足 C · 下夹头端面</span></div><button type="button" class="yadj-setup-button" data-adj-action="place" aria-pressed="' + state.adjustment.leverPlaced + '">' + (state.adjustment.leverPlaced ? '✓ 光杠杆已轻放，三足就位' : '轻放光杠杆，让三足就位') + '</button><p class="yadj-tip">后足接触下夹头；金属丝位于圆镜后方。加卸载会带动后足，前两足保持支承。</p>';
-      if (s === 2) body += slider('mirrorPitch', '镜面竖直时为 0°；这是圆镜侧轴的初始调节。') + '<p class="yadj-tip">把镜面调直后锁紧侧轴，不再用它追踪加载读数。</p>';
-      if (s === 3) body += slider('telescopeHeight', '物镜中心与圆镜中心基本等高。') + slider('baseShift', '整体横移镜尺组；望远镜与标尺保持共用立柱。') + slider('telescopeYaw', '水平转动，让光轴指向圆镜。') + slider('telescopePitch', '小幅调俯仰，把标尺像带入视野。') + slider('rulerHeight', '升降标尺只改变读数起点，零刻线不必对准叉丝。');
+      if (s === 2) body += slider('mirrorPitch', '圆镜绕两侧轴俯仰；用滑杆或每次 0.1° 的按钮，把镜面调至竖直。') + '<p class="yadj-tip">把镜面调直后锁紧侧轴。开始加减载之前，可从模型上方“调整光杠杆”返回本步。</p>';
+      if (s === 3) body += slider('telescopeHeight', '物镜中心与圆镜中心基本等高。') + slider('baseShift', '以装置正面为左右方向，整套望远镜、立柱、标尺和底座一起移动。') + slider('telescopeYaw', '水平转动，让光轴指向圆镜。') + slider('telescopePitch', '小幅调俯仰，把标尺像带入视野。') + slider('rulerHeight', '升降标尺只改变读数起点，零刻线不必对准叉丝。');
       if (s === 4) body += slider('eyepiece', '只看中央叉丝，调到边缘清楚为止。') + '<p class="yadj-tip">标尺像此时可能仍模糊。目镜清晰后保持不动，再进行物镜调焦。</p>';
       if (s === 5) body += slider('objectiveFocus', '观察刻度线和数字是否清楚，先找到清晰范围。') + '<p class="yadj-tip">看清刻度后还需检查视差；“看起来清楚”不等于像面已完全重合。</p>';
       if (s === 6) body += slider('objectiveFocus', '边移动眼睛边细调，直到标尺像不再相对叉丝移动。') + slider('crosshairRoll', '将水平叉丝调平，避免斜线读数。') + '<div class="yadj-eye-pad">' + slider('eyeX', '至少从左侧移动到右侧一次。') + slider('eyeY', '也可以从下方移到上方检查。') + '<button type="button" class="yadj-quiet" data-adj-action="eye">切换左 / 右观察眼位</button></div><p class="yadj-tip">移动的是眼睛，叉丝固定在目镜里。只有未消除视差的标尺像会跟着眼位偏移。</p>';
@@ -197,11 +207,12 @@
     function updateViewer() {
       if (viewer && viewer.update) viewer.update({ mass: massAtStep(), extension: physics(massAtStep()).extensionMM, adjustment: clone(state.adjustment), step: state.step <= 1 ? 1 : state.step < 7 ? 2 : 3 });
     }
-    function syncFocus() {
-      if (viewer && typeof viewer.focus === 'function') viewer.focus(STEPS[state.step][2]);
+    function syncFocus(forceReset) {
+      if (viewer && typeof viewer.focus === 'function') viewer.focus(STEPS[state.step][2], !!forceReset);
     }
     function render(full, focusHeading) {
       if (dead) return;
+      state.maxStep = Math.max(state.maxStep, state.step);
       if (full) stepBody();
       var e = evaluate(state), q = SEQUENCE[state.seqIndex];
       Array.prototype.forEach.call(host.querySelectorAll('[data-adj-step]'), function (item) {
@@ -216,6 +227,13 @@
         if (input) input.setAttribute('aria-valuetext', format(key, state.adjustment[key]));
         if (output) output.textContent = format(key, state.adjustment[key]);
       });
+      Array.prototype.forEach.call(host.querySelectorAll('[data-adj-nudge]'), function (button) {
+        var key = button.dataset.adjNudge, delta = Number(button.dataset.adjDelta), p = PARAMS[key];
+        button.disabled = !editable(key) || (delta < 0 ? state.adjustment[key] <= p[0] : state.adjustment[key] >= p[1]);
+      });
+      var shortcutFeedback = $('[data-adj-model-feedback]');
+      shortcutFeedback.textContent = shortcutNotice === state.note ? shortcutNotice : '';
+      shortcutFeedback.hidden = !shortcutFeedback.textContent;
       var placed = $('[data-adj-action="place"]'), preloaded = $('[data-adj-action="preload"]');
       if (placed) { placed.textContent = state.adjustment.leverPlaced ? '✓ 光杠杆已轻放，三足就位' : '轻放光杠杆，让三足就位'; placed.setAttribute('aria-pressed', String(state.adjustment.leverPlaced)); }
       if (preloaded) { preloaded.textContent = state.preloaded ? '✓ 已确认总质量 2 kg 预载' : '确认总质量 2 kg 预载'; preloaded.setAttribute('aria-pressed', String(state.preloaded)); }
@@ -304,9 +322,39 @@
       }
       render(false); return true;
     }
+    function jumpToAdjustment(target) {
+      var e = evaluate(state), changed = target !== state.step;
+      if (state.step === 7) {
+        shortcutNotice = '加减载读数期间仪器已锁定。请点击“恢复未调状态”开始新练习后，再调整光杠杆或移动望远镜与支架。';
+        state.note = shortcutNotice; render(false); return false;
+      }
+      if (state.maxStep < target || !e.platformReady || !state.adjustment.leverPlaced || (target === 3 && !e.mirrorReady)) {
+        shortcutNotice = target === 2 ? '请先完成 2 kg 预载、平台等高和三足放置，再进入“镜面竖直”调整光杠杆。' : '请先完成预载、三足放置和镜面竖直，进入“等高与粗调”后即可左右移动望远镜与支架。';
+        state.note = shortcutNotice; render(false); return false;
+      }
+      if (changed) {
+        state.step = target;
+        state.eyeRange = { minX: state.adjustment.eyeX, maxX: state.adjustment.eyeX, minY: state.adjustment.eyeY, maxY: state.adjustment.eyeY };
+      }
+      shortcutNotice = (target === 2 ? '可调节光杠杆镜面侧轴。' : '可用滑杆或左右按钮移动整套望远镜与支架。') + (changed ? '其他设置已保留；调整后请重新完成后续对准、调焦和视差检查。' : '微调时会保留当前三维观察角度。');
+      state.note = shortcutNotice; render(changed, true);
+      // These named entrances are explicit view selections. Routine edits and
+      // advancing the experiment never reset the user's rotation or zoom.
+      if (viewer && typeof viewer.focus === 'function') viewer.focus(target === 3 ? 'support' : 'lever');
+      var panel = $('#' + uid + '-controls');
+      if (panel && panel.scrollIntoView) panel.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+      return true;
+    }
     function act(name, value) {
       if (dead) return false;
-      if (name === 'reset') { clearMotion(); state = initial(); render(true); syncFocus(); return true; }
+      if (name === 'adjust-lever') return jumpToAdjustment(2);
+      if (name === 'move-stand') return jumpToAdjustment(3);
+      if (name === 'nudge') {
+        var key = value && value.key, delta = Number(value && value.delta), amount = key === 'baseShift' ? 2 : key === 'mirrorPitch' ? .1 : 0;
+        if (!amount || !Number.isFinite(delta) || Math.abs(delta) !== amount) return false;
+        return set(key, Math.round((state.adjustment[key] + delta) * 1000) / 1000);
+      }
+      if (name === 'reset') { clearMotion(); state = initial(); render(true); syncFocus(true); return true; }
       if (name === 'preload' && state.step === 0) { state.preloaded = true; state.note = ''; render(false); return true; }
       if (name === 'place' && state.step === 1 && evaluate(state).platformReady) { state.adjustment.leverPlaced = true; state.note = ''; render(false); return true; }
       if (name === 'guide') return guideStep();
@@ -328,7 +376,7 @@
           if (!evaluate(state).ready) { state.note = evaluate(state).issue; render(false); return false; }
           state.step++; state.note = ''; state.adjustment.eyeX = 0; state.adjustment.eyeY = 0;
           if (state.step === 6) state.eyeRange = { minX: 0, maxX: 0, minY: 0, maxY: 0 };
-          render(true, true); syncFocus(); return true;
+          render(true, true); return true;
         }
         var current = SEQUENCE[state.seqIndex];
         if (state.done || !state.settled || (current.direction !== 'turn' && !state.recorded)) return false;
@@ -347,7 +395,7 @@
     }
     function onClick(event) {
       var button = event.target.closest && event.target.closest('[data-adj-action]');
-      if (button && host.contains(button) && !button.disabled) act(button.dataset.adjAction);
+      if (button && host.contains(button) && !button.disabled) act(button.dataset.adjAction, button.dataset.adjAction === 'nudge' ? { key: button.dataset.adjNudge, delta: button.dataset.adjDelta } : undefined);
     }
     function onKey(event) {
       if (event.key === 'Enter' && event.target.hasAttribute && event.target.hasAttribute('data-adj-entry')) { event.preventDefault(); act('record'); }
