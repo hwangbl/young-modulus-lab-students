@@ -2,7 +2,7 @@
   'use strict';
 
   // This exercise has its own state and never writes into real laboratory data.
-  var VERSION = 'adjustment-practice-20261201-eyepiece-v3';
+  var VERSION = 'adjustment-practice-20261201-components-v4';
   var serial = 0, eyepieceSerial = 0;
   var DEG = Math.PI / 180;
   var PX_PER_MM = 6;
@@ -158,10 +158,11 @@
       p.idealReadingMM = 20 + p.deltaMM; p.theta = p.extensionMM * .001 / p.b;
     }
     e.readingMM += p.idealReadingMM - oldIdeal; e.physics = p;
-    var clear = e.visible && e.eyeReady && e.objectiveReady && e.noParallax;
+    var clear = e.visible && e.coarseReady && e.eyeReady && e.objectiveReady && e.noParallax && e.horizontalReticle;
     if (clear) e.issue = '水平叉丝固定，标尺像随载荷移动；按叉丝交点读数。';
     return { svg: scopeSVG(e, 0, 'yeye-' + (++eyepieceSerial)), status: e.issue,
-      reading: !e.visible ? '标尺像尚未进入视场' : !clear ? '先调焦，再估读标尺' : p.mass === 10 ? '10 kg · 换向点，不记录' : '总质量 ' + p.mass.toFixed(2) + ' kg · 标尺读数 ' + e.readingMM.toFixed(1) + ' mm', live: false };
+      reading: !e.visible ? '标尺像尚未进入视场' : !e.coarseReady ? '完成对准后估读标尺' : !clear ? '先调焦，再估读标尺' : p.mass === 10 ? '10 kg · 换向点，不记录' : '总质量 ' + p.mass.toFixed(2) + ' kg · 标尺读数 ' + e.readingMM.toFixed(1) + ' mm',
+      readingMM: e.readingMM, baselineReadingMM: e.readingMM - p.deltaMM, visible: e.visible, clear: clear, live: false };
   }
   function mount(host, options) {
     if (!host || !host.ownerDocument) return { destroy: function () {}, inspect: initial };
@@ -185,7 +186,7 @@
     var next = $('[data-adj-action="next"]'), guide = $('[data-adj-action="guide"]');
     var shortcutNotice = '';
     if (global.YoungApparatus3D && global.YoungApparatus3D.mount) {
-      viewer = global.YoungApparatus3D.mount($('[data-adj-viewer]'), { mass: 2, adjustment: clone(state.adjustment), assetBase: options.assetBase || 'assets/', assetMap: options.assetMap, getEyepieceView: getEyepieceView });
+      viewer = global.YoungApparatus3D.mount($('[data-adj-viewer]'), { mass: 2, adjustment: clone(state.adjustment), interactive: false, assetBase: options.assetBase || 'assets/', assetMap: options.assetMap, getEyepieceView: getEyepieceView });
     } else $('[data-adj-viewer]').innerHTML = '<p class="yadj-fallback">三维模型暂不可用；仍可练习调节顺序与目镜观察。</p>';
 
     function slider(key, help) {

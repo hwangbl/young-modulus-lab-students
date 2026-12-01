@@ -57,6 +57,7 @@
               <circle cx="190" cy="190" r="162" fill="url(#${id}-shade)"/>
             </g>
           </svg>
+          <div class="yo-scope yo-optical-view" hidden></div>
           <div class="yo-scope-data">
             <p class="yo-reading-label">标尺读数 <i>n</i></p>
             <p class="yo-reading-value"><output class="yo-reading-number"></output><span class="yo-reading-unit yo-unit"> mm</span></p>
@@ -78,12 +79,14 @@
       limits: find('.yo-range-limits'), guide: find('.yo-guide'), note: find('.yo-state-note'),
       ruler: find('.yo-ruler'), desc: find('desc'), reading: find('.yo-reading-number'),
       unit: find('.yo-reading-unit'), baseline: find('.yo-baseline-number'),
-      delta: find('.yo-delta-number'), deltaRow: find('.yo-delta'), scopeData: find('.yo-scope-data')
+      delta: find('.yo-delta-number'), deltaRow: find('.yo-delta'), scopeData: find('.yo-scope-data'),
+      idealScope: find('.yo-scope'), opticalScope: find('.yo-optical-view'),
+      baselineRow: find('.yo-baseline'), scopeHelp: find('.yo-scope-help')
     };
     const motion = global.matchMedia ? global.matchMedia('(prefers-reduced-motion: reduce)') : null;
     const raf = global.requestAnimationFrame ? global.requestAnimationFrame.bind(global) : cb => global.setTimeout(() => cb(Date.now()), 16);
     const caf = global.cancelAnimationFrame ? global.cancelAnimationFrame.bind(global) : global.clearTimeout.bind(global);
-    let state = {}, visualReading, frame = null, destroyed = false, movingTo;
+    let state = {}, visualReading, frame = null, destroyed = false, movingTo, opticalView = null;
     let scaleLow = NaN, scaleHigh = NaN;
 
     function normalize(patch) {
@@ -118,6 +121,35 @@
     function paintScale(value) {
       visualReading = value;
       el.ruler.setAttribute('transform', 'translate(0 ' + (190 + value * 6) + ')');
+      paintOpticalView(value);
+    }
+
+    function paintOpticalView(value) {
+      const view = typeof state.getOpticalView === 'function'
+        ? state.getOpticalView({ mass: state.mass, reading: value, targetReading: state.reading, extension: state.extension }) : null;
+      opticalView = view && view.svg ? view : null;
+      el.opticalScope.hidden = !opticalView;
+      el.idealScope.classList.toggle('yo-scope--hidden', !!opticalView);
+      el.idealScope.setAttribute('aria-hidden', String(!!opticalView));
+      if (!opticalView) {
+        el.baselineRow.hidden = false;
+        el.scopeHelp.textContent = '以水平叉丝对应的刻度读数，估读到 0.1 mm。';
+        return;
+      }
+      el.opticalScope.innerHTML = opticalView.svg;
+      const turning = state.mass === 10, readable = opticalView.clear === true;
+      const reading = finite(opticalView.readingMM, state.reading);
+      const baseline = finite(opticalView.baselineReadingMM, state.baselineReading);
+      el.reading.textContent = turning ? '换向点，不记录' : !readable
+        ? (opticalView.visible === false ? '标尺像未入视场' : '待对准与调清') : fixed(reading, 1);
+      el.reading.classList.toggle('yo-reading-number--notice', turning || !readable);
+      el.unit.hidden = turning || !readable;
+      el.baseline.textContent = fixed(baseline, 1);
+      el.baselineRow.hidden = !readable;
+      el.delta.textContent = fixed(reading - baseline, 1);
+      el.deltaRow.hidden = turning || !readable;
+      el.scopeHelp.textContent = opticalView.status || '调节元件，观察镜内标尺像的变化。';
+      el.scopeData.setAttribute('aria-label', el.reading.textContent + (readable && !turning ? ' 毫米' : ''));
     }
 
     function moveScale(target, previousReading) {
@@ -181,6 +213,7 @@
       el.scopeData.setAttribute('aria-label', turning ? '换向点，不记录读数' : '标尺读数 ' + fixed(state.reading, 1) + ' 毫米，基准读数 ' + fixed(state.baselineReading, 1) + ' 毫米');
       el.desc.textContent = turning ? '总质量 10 千克。标尺像已移动到换向位置，固定十字叉丝保持清晰；本点不记录读数。' : '固定的水平叉丝对应 ' + fixed(state.reading, 1) + ' 毫米。刻度数字向上递增；增加砝码时，标尺像向下移动，叉丝对应的读数增大；减小砝码时相反。';
       if (first || movingTo !== state.reading) moveScale(state.reading, first ? state.previousReading : undefined);
+      else paintOpticalView(visualReading);
     }
 
     function changeMass(value) {
@@ -215,6 +248,11 @@
       update,
       getEyepieceView() {
         if (destroyed) return null;
+        if (opticalView) {
+          const svg = opticalView.svg.replace(/\bid="([^"]+)"/g, 'id="$1-peek"')
+            .replace(/url\(#([^)]+)\)/g, 'url(#$1-peek)');
+          return Object.assign({}, opticalView, { svg, live: frame !== null });
+        }
         // Clone the currently painted frame, including its in-flight scale motion.
         // Give every SVG definition and ARIA reference a separate namespace.
         const source = find('.yo-scope');

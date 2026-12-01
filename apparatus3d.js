@@ -23,20 +23,41 @@
   function dot(a,b){return a[0]*b[0]+a[1]*b[1]+a[2]*b[2];}
   function norm(a){var d=Math.hypot(a[0],a[1],a[2])||1;return a.map(function(x){return x/d;});}
   function rgb(c){return 'rgb('+c.map(function(x){return clamp(Math.round(x),0,255);}).join(',')+')';}
+  var controlSerial=0;
+  var CONTROL_PARAMS={
+    mass:[2,10,1,'砝码总质量','kg'],mirrorPitch:[-4,4,.05,'圆镜俯仰','°'],
+    telescopeHeight:[-40,40,.5,'望远镜高度','mm'],telescopeYaw:[-3,3,.05,'望远镜水平偏向','°'],telescopePitch:[-3,3,.05,'望远镜俯仰','°'],
+    eyepiece:[0,100,1,'目镜调焦',''],objectiveFocus:[0,100,.2,'物镜调焦',''],
+    crosshairRoll:[-8,8,.1,'叉丝水平微调','°'],eyeX:[-1,1,.05,'眼位左右移动',''],eyeY:[-1,1,.05,'眼位上下移动',''],
+    baseShift:[-40,40,.5,'整架左右移动','mm'],rulerHeight:[-60,60,.5,'标尺高度','mm'],
+    platformHeight:[-8,8,.1,'平台高度差','mm'],columnOffset:[-4,4,.1,'下夹头横向偏心','mm']
+  };
+  var CONTROL_GROUPS={
+    mirror:{title:'圆镜',keys:['mirrorPitch'],hint:'绕侧轴微调镜面。可打开目镜，边调边观察标尺像。'},
+    telescope:{title:'望远镜',keys:['telescopeHeight','telescopeYaw','telescopePitch','eyepiece','objectiveFocus','crosshairRoll','eyeX','eyeY'],hint:'先对准，再调清叉丝和标尺像；移动眼位检查视差。'},
+    support:{title:'支架与标尺',keys:['baseShift','rulerHeight'],hint:'整架移动会带动望远镜和标尺；升降标尺会改变读数起点。'},
+    platform:{title:'平台与下夹头',keys:['platformHeight','columnOffset'],hint:'先移开光杠杆调整下夹头，居中后重新放置，检查三足支承。'},
+    mass:{title:'砝码',keys:['mass'],hint:'2 kg 为预载；逐级加卸载。10 kg 只用于换向，不记录读数。'}
+  };
   function inspect(opts){return global.YoungApparatusModel?global.YoungApparatusModel.inspect(opts||{}):null;}
   function mount(element,options){
     if(!element||!element.ownerDocument)return{update:function(){},destroy:function(){}};
     var doc=element.ownerDocument,modelAPI=global.YoungApparatusModel;
     if(!modelAPI)return{update:function(){},destroy:function(){}};
     options=options||{};
-    var shell=doc.createElement('section');
+    var shell=doc.createElement('section'),controlId='ya3d-operation-'+(++controlSerial);
     shell.className='ya3d'+(options.compact?' ya3d--compact':'');
     shell.setAttribute('aria-label','根据实物照片重建的杨氏模量实验装置');
-    shell.innerHTML='<div class="ya3d-presets" role="group" aria-label="选择装置观察位置">'+Object.keys(PRESETS).map(function(k){return '<button type="button" data-focus="'+k+'" aria-pressed="'+(k==='overall')+'">'+PRESETS[k].title+'</button>';}).join('')+'</div>'+
+    var operationMarkup='<aside class="ya3d-operation-panel" id="'+controlId+'" aria-label="元件操作" hidden><div class="ya3d-operation-head"><strong>操作元件</strong><button type="button" data-operation-action="close" aria-label="关闭元件操作面板">收起</button></div><nav class="ya3d-operation-tabs" aria-label="选择要操作的元件">'+Object.keys(CONTROL_GROUPS).map(function(key){return '<button type="button" data-operation-group="'+key+'" aria-pressed="false">'+CONTROL_GROUPS[key].title+'</button>';}).join('')+'</nav><div class="ya3d-operation-scroll"><h3 data-operation-title></h3><p class="ya3d-operation-hint" data-operation-description></p><div data-operation-fields></div></div><div class="ya3d-operation-footer"><button type="button" data-operation-action="eyepiece" aria-pressed="false">看目镜</button><button type="button" data-operation-action="align" title="恢复元件参数，保留载荷和观察角度">恢复已调状态</button></div><p class="ya3d-operation-status" data-operation-status aria-live="polite"></p></aside>';
+    var markup='<div class="ya3d-presets" role="group" aria-label="选择装置观察位置">'+Object.keys(PRESETS).map(function(k){return '<button type="button" data-focus="'+k+'" aria-pressed="'+(k==='overall')+'">'+PRESETS[k].title+'</button>';}).join('')+'</div>'+
       '<div class="ya3d-view"><div class="ya3d-stage"><canvas class="ya3d-canvas" tabindex="0" role="img" aria-label="可旋转、缩放的实物结构模型：细长镀铬双立柱、圆形光杠杆、三足支承、加载砝码、银色望远镜与同柱标尺。单指拖动或方向键旋转，滚轮、双指或加减键缩放，Home复位。单击黑色目镜或按 Enter 观察目镜视野。"></canvas><span class="ya3d-view-tag">整体装置</span><span class="ya3d-mass" aria-live="polite"></span><div class="ya3d-eyepiece" role="region" aria-label="望远镜目镜视野" hidden><div class="ya3d-eyepiece-head"><div><strong>望远镜目镜视野</strong><span data-eye-reading></span></div><button type="button" data-view="eyepiece-close">返回装置</button></div><div class="ya3d-eyepiece-image" data-eye-image></div><p class="ya3d-eyepiece-status" data-eye-status aria-live="polite"></p></div></div><figure class="ya3d-reference" hidden><img alt="" loading="lazy"><figcaption></figcaption></figure></div>'+
       '<div class="ya3d-controls"><p>拖动旋转 · 滚轮 / 双指缩放 · 点击黑色目镜观察</p><label class="ya3d-zoom"><span>缩放</span><input type="range" data-zoom="range" min="50" max="400" step="1" value="100" aria-label="三维模型缩放比例" aria-valuetext="100%"><output data-zoom="value">100%</output></label><div class="ya3d-buttons" role="group" aria-label="三维视角控制"><button type="button" data-view="out" aria-label="缩小三维模型">−</button><button type="button" data-view="in" aria-label="放大三维模型">＋</button><button type="button" data-view="fit" title="保持当前朝向，把所选区域完整放回画面">适合窗口</button><button type="button" data-view="expand" aria-pressed="false">展开查看</button><button type="button" data-view="eyepiece" aria-pressed="false">看目镜</button><button type="button" data-view="side">转过 90°</button><button type="button" data-view="reset">复位</button><button type="button" data-view="photo" aria-pressed="false">实物对照</button><button type="button" data-view="rays" aria-pressed="false">显示光路</button></div></div>'+
       '<div class="ya3d-parts" role="group" aria-label="认识三维装置部件"><button type="button" data-part="wire" aria-pressed="false">金属丝</button><button type="button" data-part="lever" aria-pressed="false">光杠杆</button><button type="button" data-part="telescope" aria-pressed="false">望远镜与标尺</button></div><p class="ya3d-part-info" role="status" aria-live="polite" hidden></p>'+
       '<details class="ya3d-explain"><summary>查看结构与建模说明</summary><ul><li>外形参考教师提供的实验室照片：镀铬双立柱、带侧轴的圆镜、U 形镜架、阶梯镜筒、侧置立柱和铸造 Y 形底座。</li><li>前两足支承在固定平台上，后足接触可动下夹头；加卸载时细长后臂和镜架一起绕前足连线转动。</li><li>望远镜与标尺共用立柱，镜筒安装在侧向托座上；光线从侧置标尺经圆镜反射进入物镜。</li><li>部件外形参考实物照片。为便于观察，上下支架、悬挂段和装置间距作紧凑示意；展示长度不作为实测尺寸。金属丝伸长在模型中放大 3 倍，实验读数仍按原教学参数计算。</li></ul></details><p class="ya3d-note">照片参照建模 · 空间紧凑示意 · 伸长放大 3 倍</p>';
+    markup=markup.replace('</figure></div>','</figure>'+operationMarkup+'</div>');
+    markup=markup.replace('<button type="button" data-view="expand"','<button type="button" data-view="operate" aria-expanded="false" aria-controls="'+controlId+'">操作元件</button><button type="button" data-view="expand"');
+    markup=markup.replace('<p>拖动旋转 · 滚轮 / 双指缩放 · 点击黑色目镜观察</p>','<p data-operation-discovery>拖动旋转 · 点圆镜、镜筒、支架或砝码操作 · 点黑色目镜观察</p>');
+    shell.innerHTML=markup;
     var canvas=shell.querySelector('canvas'),ctx;
     try{ctx=canvas.getContext('2d',{alpha:false});}catch(e){}
     if(!ctx)return{update:function(){},destroy:function(){}};
@@ -44,7 +65,9 @@
     var stage=shell.querySelector('.ya3d-stage'),view=shell.querySelector('.ya3d-view'),photo=shell.querySelector('.ya3d-reference'),photoImage=photo.querySelector('img'),zoomRange=shell.querySelector('[data-zoom="range"]'),zoomValue=shell.querySelector('[data-zoom="value"]');
     var eyePanel=shell.querySelector('.ya3d-eyepiece'),eyeImage=shell.querySelector('[data-eye-image]'),eyeReading=shell.querySelector('[data-eye-reading]'),eyeStatus=shell.querySelector('[data-eye-status]');eyePanel.hidden=true;
     var depthRenderer=global.YoungApparatusRenderer?global.YoungApparatusRenderer.create(doc):null;
-    var config={mass:2,step:0,extension:undefined,adjustment:{},onSelect:typeof options.onSelect==='function'?options.onSelect:null,getEyepieceView:typeof options.getEyepieceView==='function'?options.getEyepieceView:null};
+    var config={mass:2,step:0,extension:undefined,adjustment:{},interactive:options.interactive!==false,onStateChange:typeof options.onStateChange==='function'?options.onStateChange:null,onSelect:typeof options.onSelect==='function'?options.onSelect:null,getEyepieceView:typeof options.getEyepieceView==='function'?options.getEyepieceView:null};
+    var operationPanel=shell.querySelector('.ya3d-operation-panel'),operationFields=shell.querySelector('[data-operation-fields]'),operationStatus=shell.querySelector('[data-operation-status]'),operationButton=shell.querySelector('[data-view="operate"]');
+    var operationOpen=false,operationGroup='mirror',operationPreviousFocus=null;operationPanel.hidden=true;
     var preset='overall',camera={yaw:PRESETS.overall.yaw,pitch:PRESETS.overall.pitch,zoom:1},selectedPart='',compare=false,showRays=false;
     var w=640,h=480,dpr=1,fit=1,offsetX=0,offsetY=0,model,overviewBoxes=[],focusWheelAnchor=null,scheduled=null,dead=false,pointers=new Map(),gesture=null,observer;
     var framing=null,viewBounds=null,labelRects=[],expanded=false,previousBodyOverflow='',previousHostHeight='',previousFocus=null;
@@ -89,6 +112,73 @@
     function syncZoom(){var percent=Math.round(camera.zoom*100);zoomRange.value=String(percent);zoomRange.setAttribute('aria-valuetext',percent+'%');zoomValue.textContent=percent+'%';canvas.dataset.zoom=String(percent);}
     function setZoom(value){var next=Number(value);if(!Number.isFinite(next)){syncZoom();return;}camera.zoom=clamp(next,.5,4);syncZoom();rebaseGesture();requestDraw();}
     function rangeZoom(){setZoom(Number(zoomRange.value)/100);}
+    function controlValue(key){return key==='mass'?config.mass:config.adjustment[key];}
+    function controlText(key,value){var spec=CONTROL_PARAMS[key];return String(Number(Number(value).toFixed(2)))+(spec[4]?' '+spec[4]:'');}
+    function syncOperations(){
+      operationButton.hidden=!config.interactive;operationButton.disabled=!config.interactive;
+      operationButton.setAttribute('aria-expanded',String(operationOpen));
+      shell.querySelector('[data-operation-discovery]').textContent=config.interactive?'拖动旋转 · 点圆镜、镜筒、支架或砝码操作 · 点黑色目镜观察':'拖动旋转 · 滚轮 / 双指缩放 · 点击黑色目镜观察';
+      if(!operationOpen)return;
+      CONTROL_GROUPS[operationGroup].keys.forEach(function(key){
+        var input=operationFields.querySelector('[data-operation-key="'+key+'"]'),output=operationFields.querySelector('[data-operation-value="'+key+'"]'),value=controlValue(key);
+        if(input){input.value=String(value);input.setAttribute('aria-valuetext',controlText(key,value));}
+        if(output)output.textContent=controlText(key,value);
+      });
+      Array.prototype.forEach.call(operationFields.querySelectorAll('[data-operation-nudge]'),function(button){var key=button.dataset.operationNudge,spec=CONTROL_PARAMS[key],value=controlValue(key);button.disabled=Number(button.dataset.delta)<0?value<=spec[0]:value>=spec[1];});
+      var placed=operationFields.querySelector('[data-operation-action="place"]');if(placed){placed.textContent=config.adjustment.leverPlaced?'移开光杠杆':'放置光杠杆';placed.setAttribute('aria-pressed',String(config.adjustment.leverPlaced));}
+      var eyeButton=operationPanel.querySelector('[data-operation-action="eyepiece"]');if(eyeButton){eyeButton.textContent=eyeOpen?'返回装置':'看目镜';eyeButton.setAttribute('aria-pressed',String(eyeOpen));}
+    }
+    function renderOperations(){
+      var group=CONTROL_GROUPS[operationGroup];
+      shell.querySelector('[data-operation-title]').textContent=group.title;
+      shell.querySelector('[data-operation-description]').textContent=group.hint;
+      operationFields.innerHTML=group.keys.map(function(key){var p=CONTROL_PARAMS[key],id=controlId+'-'+key;return '<div class="ya3d-operation-field"><div class="ya3d-operation-label"><label for="'+id+'">'+p[3]+'</label><output for="'+id+'" data-operation-value="'+key+'"></output></div><div class="ya3d-operation-input"><button type="button" data-operation-nudge="'+key+'" data-delta="'+(-p[2])+'" aria-label="减小'+p[3]+'">−</button><input type="range" id="'+id+'" data-operation-key="'+key+'" min="'+p[0]+'" max="'+p[1]+'" step="'+p[2]+'" aria-label="'+p[3]+'"><button type="button" data-operation-nudge="'+key+'" data-delta="'+p[2]+'" aria-label="增大'+p[3]+'">＋</button></div></div>';}).join('')+((operationGroup==='mirror'||operationGroup==='platform')?'<button class="ya3d-operation-place" type="button" data-operation-action="place"></button>':'');
+      Array.prototype.forEach.call(operationPanel.querySelectorAll('[data-operation-group]'),function(button){button.setAttribute('aria-pressed',String(button.dataset.operationGroup===operationGroup));});
+      syncOperations();
+    }
+    function openControls(part){
+      if(dead||!config.interactive)return false;
+      var aliases={lever:'mirror',ruler:'support',stand:'support',wire:'platform',frame:'platform'},group=aliases[part]||part||operationGroup;
+      if(!CONTROL_GROUPS[group])return false;
+      if(!operationOpen)operationPreviousFocus=doc.activeElement;
+      var changed=!operationOpen||operationGroup!==group;operationGroup=group;operationOpen=true;
+      if(compare){compare=false;photo.hidden=true;view.classList.remove('has-photo');Array.prototype.forEach.call(shell.querySelectorAll('[data-view]'),function(button){if(button.dataset.view==='photo')button.setAttribute('aria-pressed','false');});}
+      operationPanel.hidden=false;view.classList.add('has-operations');shell.classList.add('has-operations');
+      clearPointers();if(changed)renderOperations();else syncOperations();resize();return true;
+    }
+    function closeControls(restoreFocus){
+      if(!operationOpen)return false;operationOpen=false;operationPanel.hidden=true;view.classList.remove('has-operations');shell.classList.remove('has-operations');syncOperations();resize();
+      if(restoreFocus!==false){var target=operationPreviousFocus&&shell.contains(operationPreviousFocus)?operationPreviousFocus:operationButton;if(target&&target.focus)target.focus({preventScroll:true});}
+      return true;
+    }
+    function notifyStateChange(key){
+      if(typeof config.onStateChange==='function')config.onStateChange({mass:config.mass,adjustment:Object.assign({},config.adjustment)},key);
+      // A caller may synchronize an observation panel in the callback. Read its
+      // painted frame again after that synchronization, without firing an event.
+      if(eyeOpen)refreshEyepiece();
+    }
+    function changeControl(key,value){
+      if(dead||!config.interactive)return false;
+      var next,patch={};
+      if(key==='leverPlaced')next=!!value;
+      else{var spec=CONTROL_PARAMS[key],n=Number(value);if(!spec||!Number.isFinite(n))return false;next=clamp(Math.round((n-spec[0])/spec[2])*spec[2]+spec[0],spec[0],spec[1]);next=Math.round(next*10000)/10000;}
+      if(next===(key==='leverPlaced'?config.adjustment.leverPlaced:controlValue(key)))return false;
+      if(key==='mass')patch.mass=next;else{patch.adjustment={};patch.adjustment[key]=next;}
+      update(patch);operationStatus.textContent=key==='leverPlaced'?(next?'已放置光杠杆':'已移开光杠杆'):CONTROL_PARAMS[key][3]+'：'+controlText(key,next);notifyStateChange(key);return true;
+    }
+    function operationInput(event){var input=event.target.closest('[data-operation-key]');if(input&&operationPanel.contains(input))changeControl(input.dataset.operationKey,input.value);}
+    function operationClick(event){
+      var group=event.target.closest('[data-operation-group]');if(group&&operationPanel.contains(group)){openControls(group.dataset.operationGroup);return true;}
+      var nudge=event.target.closest('[data-operation-nudge]');if(nudge&&operationPanel.contains(nudge)){if(!nudge.disabled)changeControl(nudge.dataset.operationNudge,controlValue(nudge.dataset.operationNudge)+Number(nudge.dataset.delta));return true;}
+      var action=event.target.closest('[data-operation-action]');if(!action||!operationPanel.contains(action))return false;
+      if(!config.interactive)return true;
+      var key=action.dataset.operationAction;
+      if(key==='close')closeControls();
+      else if(key==='eyepiece')setEyepiece(!eyeOpen);
+      else if(key==='place')changeControl('leverPlaced',!config.adjustment.leverPlaced);
+      else if(key==='align'){update({adjustment:modelAPI.inspect({mass:config.mass}).adjustment});operationStatus.textContent='已恢复对准与调焦状态，载荷和观察角度保持。';notifyStateChange('resetAdjustment');}
+      return true;
+    }
     function refreshEyepiece(){
       if(dead||!eyeOpen)return;
       if(eyeFrame!==null){caf(eyeFrame);eyeFrame=null;}
@@ -114,32 +204,44 @@
         if(['in','out','fit','side','reset','rays'].indexOf(b.dataset.view)>=0)b.disabled=next;
       });
       zoomRange.disabled=next;clearPointers();
+      syncOperations();
       if(next){refreshEyepiece();var close=shell.querySelector('[data-view="eyepiece-close"]');if(close&&close.focus)close.focus({preventScroll:true});}
       else{if(eyeFrame!==null){caf(eyeFrame);eyeFrame=null;}var target=eyePreviousFocus&&shell.contains(eyePreviousFocus)?eyePreviousFocus:canvas;if(target&&target.focus)target.focus({preventScroll:true});requestDraw();}
     }
-    // Test the visible mesh, so clicking through the objective or mast cannot
-    // activate an eyepiece hidden behind it. A small margin aids touch at overview scale.
+    function canvasPoint(clientX,clientY){var rect=canvas.getBoundingClientRect();frameView();return{x:(clientX-(rect.left||0))*w/(rect.width||w),y:(clientY-(rect.top||0))*h/(rect.height||h)};}
+    // Perspective-correct depth is shared by every clickable hardware surface.
+    function nearestSurface(px,py){
+      var depth=-Infinity,surface=null,d=(framing||PRESETS[preset]).distance;
+      model.faces.forEach(function(f){
+        if(f.line||f.ray||f.part==='ray'||!visible(f))return;var v=f.v.map(project);
+        for(var i=1;i<v.length-1;i++){
+          var a=v[0],b=v[i],c=v[i+1],den=(b.y-c.y)*(a.x-c.x)+(c.x-b.x)*(a.y-c.y);if(Math.abs(den)<1e-8)continue;
+          var u=((b.y-c.y)*(px-c.x)+(c.x-b.x)*(py-c.y))/den,vv=((c.y-a.y)*(px-c.x)+(a.x-c.x)*(py-c.y))/den,t=1-u-vv;
+          if(u<-.00001||vv<-.00001||t<-.00001)continue;
+          var inverse=u/(d-a.z)+vv/(d-b.z)+t/(d-c.z),z=d-1/inverse;
+          if(inverse>0&&z>depth){depth=z;surface=f;}
+        }
+      });return surface;
+    }
+    function operationHit(clientX,clientY){
+      if(!config.interactive||eyeOpen||!model)return null;
+      var p=canvasPoint(clientX,clientY),face=nearestSurface(p.x,p.y);if(!face)return null;
+      if(face.part==='lever')return 'mirror';
+      if(face.part==='ruler'||face.subpart==='stand'||face.subpart==='telescope_carrier')return 'support';
+      if(face.part==='telescope')return 'telescope';
+      if(face.part==='mass')return 'mass';
+      if(face.part==='wire'||face.subpart==='platform'||face.subpart==='frame_lower')return 'platform';
+      return null;
+    }
+    // A small margin aids touch at overview scale, while the same depth test
+    // prevents activating an ocular hidden behind the objective or mast.
     function eyepieceHit(clientX,clientY){
       if(eyeOpen||!model||preset==='lever')return false;
-      var rect=canvas.getBoundingClientRect(),x=(clientX-(rect.left||0))*w/(rect.width||w),y=(clientY-(rect.top||0))*h/(rect.height||h),lo=[Infinity,Infinity],hi=[-Infinity,-Infinity],found=false;
-      frameView();
+      var p=canvasPoint(clientX,clientY),x=p.x,y=p.y,lo=[Infinity,Infinity],hi=[-Infinity,-Infinity],found=false;
       model.faces.forEach(function(f){if(f.line||f.subpart!=='telescope_ocular'||!visible(f))return;found=true;f.v.forEach(function(v){var p=project(v);lo[0]=Math.min(lo[0],p.x);lo[1]=Math.min(lo[1],p.y);hi[0]=Math.max(hi[0],p.x);hi[1]=Math.max(hi[1],p.y);});});
       if(!found||hi[0]<0||lo[0]>w||hi[1]<0||lo[1]>h||x<lo[0]-12||x>hi[0]+12||y<lo[1]-12||y>hi[1]+12)return false;
-      function nearest(px,py){
-        var depth=-Infinity,part=null,d=(framing||PRESETS[preset]).distance;
-        model.faces.forEach(function(f){
-          if(f.line||!visible(f))return;var v=f.v.map(project);
-          for(var i=1;i<v.length-1;i++){
-            var a=v[0],b=v[i],c=v[i+1],den=(b.y-c.y)*(a.x-c.x)+(c.x-b.x)*(a.y-c.y);if(Math.abs(den)<1e-8)continue;
-            var u=((b.y-c.y)*(px-c.x)+(c.x-b.x)*(py-c.y))/den,vv=((c.y-a.y)*(px-c.x)+(a.x-c.x)*(py-c.y))/den,t=1-u-vv;
-            if(u<-.00001||vv<-.00001||t<-.00001)continue;
-            var inverse=u/(d-a.z)+vv/(d-b.z)+t/(d-c.z),z=d-1/inverse;
-            if(inverse>0&&z>depth){depth=z;part=f.subpart;}
-          }
-        });return part;
-      }
-      var part=nearest(x,y);if(part)return part==='telescope_ocular';
-      return nearest((lo[0]+hi[0])/2,(lo[1]+hi[1])/2)==='telescope_ocular';
+      var face=nearestSurface(x,y);if(face)return face.subpart==='telescope_ocular';
+      face=nearestSurface((lo[0]+hi[0])/2,(lo[1]+hi[1])/2);return !!face&&face.subpart==='telescope_ocular';
     }
     // Repeating a recommended view during a data refresh must not erase a manual orbit.
     function focus(name,forceReset){if(dead||!PRESETS[name]||(!forceReset&&name===preset))return;if(eyeOpen)setEyepiece(false);preset=name;captureFraming();camera.yaw=PRESETS[name].yaw;camera.pitch=PRESETS[name].pitch;setZoom(1);shell.querySelector('.ya3d-view-tag').textContent=PRESETS[name].title;Array.prototype.forEach.call(shell.querySelectorAll('[data-focus]'),function(b){b.setAttribute('aria-pressed',String(b.dataset.focus===name));});if(compare)setPhoto();requestDraw();}
@@ -161,7 +263,7 @@
     }
     function expandedKeys(e){
       if(eyeOpen&&e.key==='Escape'){e.preventDefault();setEyepiece(false);return;}
-      if(!expanded)return;
+      if(!expanded){if(operationOpen&&e.key==='Escape'){e.preventDefault();closeControls();}return;}
       if(e.key==='Escape'){e.preventDefault();setExpanded(false);return;}
       if(e.key==='Tab'){
         var nodes=Array.prototype.filter.call(shell.querySelectorAll('button,input,summary,canvas[tabindex]'),function(el){return !el.disabled&&el.getClientRects&&el.getClientRects().length;}),first=nodes[0],last=nodes[nodes.length-1];
@@ -195,20 +297,20 @@
       else{camera.yaw=gesture.yaw+(p.x-gesture.x)*.009;camera.pitch=clamp(gesture.pitch+(p.y-gesture.y)*.006,-.25,.85);requestDraw();}
       if(e.cancelable)e.preventDefault();
     }
-    function up(e){if(!pointers.has(e.pointerId))return;var hit=tap,touch=pointers.get(e.pointerId),x=Number.isFinite(e.clientX)?e.clientX:touch.x,y=Number.isFinite(e.clientY)?e.clientY:touch.y,clicked=hit&&!hit.moved&&hit.id===e.pointerId&&pointers.size===1&&(!e.type||e.type==='pointerup')&&Math.hypot(x-hit.x,y-hit.y)<=7;pointers.delete(e.pointerId);tap=null;rebaseGesture();releasePointer(e.pointerId);if(clicked&&eyepieceHit(x,y)){camera.yaw=hit.yaw;camera.pitch=hit.pitch;setEyepiece(true);}}
+    function up(e){if(!pointers.has(e.pointerId))return;var hit=tap,touch=pointers.get(e.pointerId),x=Number.isFinite(e.clientX)?e.clientX:touch.x,y=Number.isFinite(e.clientY)?e.clientY:touch.y,clicked=hit&&!hit.moved&&hit.id===e.pointerId&&pointers.size===1&&(!e.type||e.type==='pointerup')&&Math.hypot(x-hit.x,y-hit.y)<=7;pointers.delete(e.pointerId);tap=null;rebaseGesture();releasePointer(e.pointerId);if(clicked){if(eyepieceHit(x,y)){camera.yaw=hit.yaw;camera.pitch=hit.pitch;setEyepiece(true);}else{var part=operationHit(x,y);if(part)openControls(part);}}}
     function wheel(e){
       var delta=Number(e.deltaY);if(dead||eyeOpen||!Number.isFinite(delta)||delta===0)return;
       var unit=e.deltaMode===1?16:e.deltaMode===2?h:1,pixels=clamp(delta*unit,-1000,1000);
       if(e.cancelable)e.preventDefault();setZoom(camera.zoom*Math.exp(-pixels*.0015));
     }
     function keys(e){if(e.altKey||e.ctrlKey||e.metaKey)return;if(e.key==='Enter'){e.preventDefault();setEyepiece(true);return;}if(eyeOpen)return;var used=true;if(e.key==='ArrowLeft')camera.yaw-=.12;else if(e.key==='ArrowRight')camera.yaw+=.12;else if(e.key==='ArrowUp')camera.pitch=clamp(camera.pitch+.07,-.25,.85);else if(e.key==='ArrowDown')camera.pitch=clamp(camera.pitch-.07,-.25,.85);else if(e.key==='+'||e.key==='=')setZoom(camera.zoom+.14);else if(e.key==='-'||e.key==='_')setZoom(camera.zoom-.14);else if(e.key==='Home')reset();else used=false;if(used){e.preventDefault();rebaseGesture();requestDraw();}}
-    function controls(e){var f=e.target.closest('[data-focus]');if(f&&shell.contains(f)){focus(f.dataset.focus);return;}var part=e.target.closest('[data-part]');if(part&&shell.contains(part)){selectedPart=selectedPart===part.dataset.part?'':part.dataset.part;Array.prototype.forEach.call(shell.querySelectorAll('[data-part]'),function(b){b.setAttribute('aria-pressed',String(b.dataset.part===selectedPart));});requestDraw();if(selectedPart&&typeof config.onSelect==='function')config.onSelect(selectedPart);else{var info=shell.querySelector('.ya3d-part-info');info.textContent={wire:'有效原长取上、下两个夹紧位置之间的金属丝长度；下夹头随加卸载下降或回升。',lever:'前两足固定，后足落在下夹头端面；圆镜、U 形支架和细长后臂共同转动。',telescope:'望远镜与竖直标尺装在同一立柱两侧，镜筒由侧向托板支撑；底部为带调平脚的铸造 Y 形座。'}[selectedPart]||'';info.hidden=!selectedPart;}return;}var b=e.target.closest('[data-view]');if(!b||!shell.contains(b))return;var key=b.dataset.view;if(key==='eyepiece'){setEyepiece(!eyeOpen);return;}else if(key==='eyepiece-close'){setEyepiece(false);return;}else if(key==='reset')reset();else if(key==='fit'){captureFraming();setZoom(1);}else if(key==='expand')setExpanded(!expanded);else if(key==='side'){camera.yaw+=Math.PI/2;rebaseGesture();requestDraw();}else if(key==='photo'){compare=!compare;photo.hidden=!compare;view.classList.toggle('has-photo',compare);b.setAttribute('aria-pressed',String(compare));if(compare)setPhoto();resize();}else if(key==='rays'){showRays=!showRays;b.setAttribute('aria-pressed',String(showRays));b.textContent=showRays?'隐藏光路':'显示光路';requestDraw();}else if(key==='in'||key==='out')setZoom(camera.zoom+(key==='in'?.14:-.14));}
-    function update(next){if(dead)return;next=next||{};if(next.adjustment&&typeof next.adjustment==='object')config.adjustment=Object.assign({},config.adjustment,next.adjustment);if(typeof next.onSelect==='function')config.onSelect=next.onSelect;if(typeof next.getEyepieceView==='function')config.getEyepieceView=next.getEyepieceView;if(next.mass!==undefined){var m=Number(next.mass);config.mass=Number.isFinite(m)?clamp(m,2,10):2;}if(next.step!==undefined){var s=Number(next.step);config.step=Number.isFinite(s)?clamp(Math.floor(s),0,5):0;}if(next.extension!==undefined){var e=Number(next.extension);config.extension=Number.isFinite(e)?Math.max(0,e):undefined;}else if(next.mass!==undefined)config.extension=undefined;model=modelAPI.build(config);var currentBoxes=sceneBoxes(model);if(!overviewBoxes.length)overviewBoxes=currentBoxes;if(!framing)captureFraming();viewBounds=currentBounds(preset);shell.querySelector('.ya3d-mass').textContent='总质量 '+config.mass.toFixed(2)+' kg';if(eyeOpen)refreshEyepiece();requestDraw();}
-    canvas.addEventListener('pointerdown',down);canvas.addEventListener('pointermove',move,{passive:false});canvas.addEventListener('pointerup',up);canvas.addEventListener('pointercancel',up);canvas.addEventListener('lostpointercapture',up);canvas.addEventListener('wheel',wheel,{passive:false});canvas.addEventListener('keydown',keys);zoomRange.addEventListener('input',rangeZoom);shell.addEventListener('click',controls);
+    function controls(e){if(operationClick(e))return;var f=e.target.closest('[data-focus]');if(f&&shell.contains(f)){focus(f.dataset.focus);return;}var part=e.target.closest('[data-part]');if(part&&shell.contains(part)){selectedPart=selectedPart===part.dataset.part?'':part.dataset.part;Array.prototype.forEach.call(shell.querySelectorAll('[data-part]'),function(b){b.setAttribute('aria-pressed',String(b.dataset.part===selectedPart));});requestDraw();if(selectedPart&&typeof config.onSelect==='function')config.onSelect(selectedPart);else{var info=shell.querySelector('.ya3d-part-info');info.textContent={wire:'有效原长取上、下两个夹紧位置之间的金属丝长度；下夹头随加卸载下降或回升。',lever:'前两足固定，后足落在下夹头端面；圆镜、U 形支架和细长后臂共同转动。',telescope:'望远镜与竖直标尺装在同一立柱两侧，镜筒由侧向托板支撑；底部为带调平脚的铸造 Y 形座。'}[selectedPart]||'';info.hidden=!selectedPart;}return;}var b=e.target.closest('[data-view]');if(!b||!shell.contains(b))return;var key=b.dataset.view;if(key==='operate'){if(operationOpen)closeControls();else{openControls();var first=operationPanel.querySelector('[data-operation-group="'+operationGroup+'"]');if(first&&first.focus)first.focus({preventScroll:true});}return;}if(key==='eyepiece'){setEyepiece(!eyeOpen);return;}else if(key==='eyepiece-close'){setEyepiece(false);return;}else if(key==='reset')reset();else if(key==='fit'){captureFraming();setZoom(1);}else if(key==='expand')setExpanded(!expanded);else if(key==='side'){camera.yaw+=Math.PI/2;rebaseGesture();requestDraw();}else if(key==='photo'){if(operationOpen)closeControls(false);compare=!compare;photo.hidden=!compare;view.classList.toggle('has-photo',compare);b.setAttribute('aria-pressed',String(compare));if(compare)setPhoto();resize();}else if(key==='rays'){showRays=!showRays;b.setAttribute('aria-pressed',String(showRays));b.textContent=showRays?'隐藏光路':'显示光路';requestDraw();}else if(key==='in'||key==='out')setZoom(camera.zoom+(key==='in'?.14:-.14));}
+    function update(next){if(dead)return;next=next||{};if(next.interactive!==undefined)config.interactive=next.interactive!==false;if(next.onStateChange!==undefined)config.onStateChange=typeof next.onStateChange==='function'?next.onStateChange:null;if(next.adjustment&&typeof next.adjustment==='object')config.adjustment=Object.assign({},config.adjustment,next.adjustment);if(typeof next.onSelect==='function')config.onSelect=next.onSelect;if(typeof next.getEyepieceView==='function')config.getEyepieceView=next.getEyepieceView;if(next.mass!==undefined){var m=Number(next.mass);config.mass=Number.isFinite(m)?clamp(m,2,10):2;}if(next.step!==undefined){var s=Number(next.step);config.step=Number.isFinite(s)?clamp(Math.floor(s),0,5):0;}if(next.extension!==undefined){var e=Number(next.extension);config.extension=Number.isFinite(e)?Math.max(0,e):undefined;}else if(next.mass!==undefined)config.extension=undefined;model=modelAPI.build(config);config.adjustment=Object.assign({},model.layout.adjustment);config.mass=model.layout.mass;if(!config.interactive&&operationOpen)closeControls(false);syncOperations();var currentBoxes=sceneBoxes(model);if(!overviewBoxes.length)overviewBoxes=currentBoxes;if(!framing)captureFraming();viewBounds=currentBounds(preset);shell.querySelector('.ya3d-mass').textContent='总质量 '+config.mass.toFixed(2)+' kg';if(eyeOpen)refreshEyepiece();requestDraw();}
+    canvas.addEventListener('pointerdown',down);canvas.addEventListener('pointermove',move,{passive:false});canvas.addEventListener('pointerup',up);canvas.addEventListener('pointercancel',up);canvas.addEventListener('lostpointercapture',up);canvas.addEventListener('wheel',wheel,{passive:false});canvas.addEventListener('keydown',keys);zoomRange.addEventListener('input',rangeZoom);shell.addEventListener('click',controls);shell.addEventListener('input',operationInput);
     if(global.ResizeObserver){observer=new global.ResizeObserver(resize);observer.observe(stage);}else global.addEventListener('resize',resize);
     global.addEventListener('blur',clearPointers);global.addEventListener('keydown',expandedKeys);
     syncZoom();update(options);resize();
-    return{update:update,focus:focus,inspect:function(){return model&&model.layout;},destroy:function(){if(dead)return;if(eyeOpen)setEyepiece(false);if(expanded)setExpanded(false);dead=true;if(depthRenderer){depthRenderer.destroy();depthRenderer=null;}if(scheduled!==null)caf(scheduled);scheduled=null;if(observer)observer.disconnect();else global.removeEventListener('resize',resize);global.removeEventListener('blur',clearPointers);global.removeEventListener('keydown',expandedKeys);canvas.removeEventListener('pointerdown',down);canvas.removeEventListener('pointermove',move);canvas.removeEventListener('pointerup',up);canvas.removeEventListener('pointercancel',up);canvas.removeEventListener('lostpointercapture',up);canvas.removeEventListener('wheel',wheel);canvas.removeEventListener('keydown',keys);zoomRange.removeEventListener('input',rangeZoom);shell.removeEventListener('click',controls);clearPointers();if(shell.parentNode===element)element.replaceChildren.apply(element,original);}};
+    return{update:update,focus:focus,openControls:openControls,closeControls:closeControls,inspect:function(){return model&&model.layout;},destroy:function(){if(dead)return;if(eyeOpen)setEyepiece(false);if(operationOpen)closeControls(false);if(expanded)setExpanded(false);dead=true;if(depthRenderer){depthRenderer.destroy();depthRenderer=null;}if(scheduled!==null)caf(scheduled);scheduled=null;if(observer)observer.disconnect();else global.removeEventListener('resize',resize);global.removeEventListener('blur',clearPointers);global.removeEventListener('keydown',expandedKeys);canvas.removeEventListener('pointerdown',down);canvas.removeEventListener('pointermove',move);canvas.removeEventListener('pointerup',up);canvas.removeEventListener('pointercancel',up);canvas.removeEventListener('lostpointercapture',up);canvas.removeEventListener('wheel',wheel);canvas.removeEventListener('keydown',keys);zoomRange.removeEventListener('input',rangeZoom);shell.removeEventListener('click',controls);shell.removeEventListener('input',operationInput);clearPointers();if(shell.parentNode===element)element.replaceChildren.apply(element,original);}};
   }
   global.YoungApparatus3D={mount:mount,inspect:inspect};
 })(window);
