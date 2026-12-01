@@ -46,6 +46,7 @@
     if(!ctx||typeof ctx.createImageData!=='function'||typeof ctx.putImageData!=='function'){global.YoungApparatusSoftwareRenderer.lastError='Canvas pixel APIs unavailable';return null;}
     var disposed=false,cacheModel=null,cacheKey='',polygons=[],lines=[],imageData=null,pixels=null,depth=null,width=0,height=0,ratio=1,view=null;
     var mirrorColors=new Uint32Array(1024),mirrorTicks=new Uint32Array(1024),mirrorReady=false;
+    var halfX=0,halfY=0,halfZ=1;
     function compile(model,filter,key){
       if(model===cacheModel&&key===cacheKey)return;
       cacheModel=model;cacheKey=key;polygons=[];lines=[];
@@ -55,7 +56,7 @@
         var material=materials[f.material]||materials.silver||FALLBACK.silver;
         var color=rgba(f.color||material.color),vertices=f.v;
         var uv=vertices.map(function(p){return[(p[0]-mirror.center[0])/mirror.radius,((p[1]-mirror.center[1])*mirror.normal[2]-(p[2]-mirror.center[2])*mirror.normal[1])/mirror.radius];});
-        return{face:f,vertices:vertices,uv:uv,screen:vertices.map(function(){return{x:0,y:0,z:0,u:0,v:0,w:0,qx:0,qy:0,mu:0,mv:0};}),color:color,
+        return{face:f,vertices:vertices,vertexNormals:f.vertexNormals||null,uv:uv,screen:vertices.map(function(){return{x:0,y:0,z:0,u:0,v:0,w:0,qx:0,qy:0,mu:0,mv:0,mnx:0,mny:0,mnz:0,nx:0,ny:0,nz:0};}),color:color,
           normal:f.n||[0,1,0],metal:material.metalness||0,part:PARTS[f.part]||0,glass:!!f.glass||f.material==='glass',chrome:f.material==='chrome'||f.material==='wire'};
       }
       model.faces.forEach(function(f){
@@ -69,25 +70,33 @@
       var wire=model.layout&&model.layout.wire;
       if(wire){var f={part:'wire',subpart:'loading_wire',material:'wire',color:'#737d7f',v:[wire.top,wire.bottom],line:true,width:1};if(filter(f))lines.push(record(f));}
     }
-    function projectVertex(out,p,uv){
+    function projectVertex(out,p,uv,normal){
       var b=view.basis,c=view.center,x=p[0]-c[0],y=p[1]-c[1],z=p[2]-c[2],zz=b.sy*x+b.cy*z;
       out.qx=b.cy*x-b.sy*z;out.qy=b.cp*y-b.sp*zz;out.w=view.distance-(b.sp*y+b.cp*zz);out.mu=uv[0];out.mv=uv[1];
+      out.mnx=normal?normal[0]:0;out.mny=normal?normal[1]:0;out.mnz=normal?normal[2]:0;
       projected(out);return out;
     }
     function projected(p){
       var inv=1/math.max(view.distance*.12,p.w),k=view.distance*view.fit*ratio*inv;
       p.x=p.qx*k+view.offsetX*ratio;p.y=-p.qy*k+view.offsetY*ratio;p.z=inv;p.u=p.mu*inv;p.v=p.mv*inv;
+      p.nx=p.mnx*inv;p.ny=p.mny*inv;p.nz=p.mnz*inv;
     }
     function intersection(a,b,near){
-      var t=(near-a.w)/(b.w-a.w),p={w:near,qx:a.qx+(b.qx-a.qx)*t,qy:a.qy+(b.qy-a.qy)*t,mu:a.mu+(b.mu-a.mu)*t,mv:a.mv+(b.mv-a.mv)*t};projected(p);return p;
+      var t=(near-a.w)/(b.w-a.w),p={w:near,qx:a.qx+(b.qx-a.qx)*t,qy:a.qy+(b.qy-a.qy)*t,mu:a.mu+(b.mu-a.mu)*t,mv:a.mv+(b.mv-a.mv)*t,mnx:a.mnx+(b.mnx-a.mnx)*t,mny:a.mny+(b.mny-a.mny)*t,mnz:a.mnz+(b.mnz-a.mnz)*t};projected(p);return p;
     }
     function shade(item,back){
-      var n=item.normal,sign=back?-1:1,nx=n[0]*sign,ny=n[1]*sign,nz=n[2]*sign,e=view.basis.eye;
-      var diffuse=math.max(0,nx*LIGHT[0]+ny*LIGHT[1]+nz*LIGHT[2]),hx=LIGHT[0]+e[0],hy=LIGHT[1]+e[1],hz=LIGHT[2]+e[2],hn=math.hypot(hx,hy,hz)||1;
-      var spec=math.pow(math.max(0,(nx*hx+ny*hy+nz*hz)/hn),item.chrome?90:34),brightness=.62+.37*diffuse;
-      if(item.chrome){var ne=nx*e[0]+ny*e[1]+nz*e[2],rx=2*ne*nx-e[0],band=math.pow(math.max(0,1-math.abs(rx-.34)*3.9),3);brightness=.35+.42*diffuse+.49*band+.30*math.max(0,ny);spec*=1.5;}
+      var n=item.normal,sign=back?-1:1;return shadeNormal(item,n[0]*sign,n[1]*sign,n[2]*sign,false);
+    }
+    function shadeNormal(item,nx,ny,nz,normalize){
+      if(normalize){var inv=1/(math.sqrt(nx*nx+ny*ny+nz*nz)||1);nx*=inv;ny*=inv;nz*=inv;}
+      var e=view.basis.eye,diffuse=math.max(0,nx*LIGHT[0]+ny*LIGHT[1]+nz*LIGHT[2]);
+      // The fixed integer exponents match the WebGL shader without a costly
+      // general-purpose pow call for each visible curved-surface pixel.
+      var h=math.max(0,nx*halfX+ny*halfY+nz*halfZ),h2=h*h,h4=h2*h2,h8=h4*h4,h16=h8*h8,h32=h16*h16;
+      var spec=item.chrome?h32*h32*h16*h8*h2:h32*h2,brightness=.62+.37*diffuse;
+      if(item.chrome){var ne=nx*e[0]+ny*e[1]+nz*e[2],rx=2*ne*nx-e[0],band=math.max(0,1-math.abs(rx-.34)*3.9);brightness=.35+.42*diffuse+.49*band*band*band+.30*math.max(0,ny);spec*=1.5;}
       var c=item.color,shine=(.23+.35*item.metal)*255*spec,r=c[0]*brightness+shine,g=c[1]*brightness+shine,b=c[2]*brightness+shine;
-      if(item.part&&item.part===(PARTS[view.active]||0)){var h=view.selected?.13:.035;r=r*(1-h)+33.15*h;g=g*(1-h)+142.8*h;b=b*(1-h)+163.2*h;}
+      if(item.highlight){var h=item.highlight;r=r*(1-h)+33.15*h;g=g*(1-h)+142.8*h;b=b*(1-h)+163.2*h;}
       return pack(r,g,b);
     }
     function smooth(a,b,v){var t=clamp((v-a)/(b-a),0,1);return t*t*(3-2*t);}
@@ -111,8 +120,14 @@
       var e0x=b.y-c.y,e0y=c.x-b.x,e1x=c.y-a.y,e1y=a.x-c.x,e2x=a.y-b.y,e2y=b.x-a.x;
       var px=x0+.5,py=y0+.5,E0=(c.x-b.x)*(py-b.y)-(c.y-b.y)*(px-b.x),E1=(a.x-c.x)*(py-c.y)-(a.y-c.y)*(px-c.x),E2=(b.x-a.x)*(py-a.y)-(b.y-a.y)*(px-a.x);
       var inverse=1/area,dX=(e0x*a.z+e1x*b.z+e2x*c.z)*inverse,dY=(e0y*a.z+e1y*b.z+e2y*c.z)*inverse,rowDepth=(E0*a.z+E1*b.z+E2*c.z)*inverse;
-      var glass=item.glass,uX=0,uY=0,vX=0,vY=0,rowU=0,rowV=0;
+      var glass=item.glass,smoothNormals=!!item.vertexNormals&&!glass,uX=0,uY=0,vX=0,vY=0,rowU=0,rowV=0;
       if(glass){uX=(e0x*a.u+e1x*b.u+e2x*c.u)*inverse;uY=(e0y*a.u+e1y*b.u+e2y*c.u)*inverse;vX=(e0x*a.v+e1x*b.v+e2x*c.v)*inverse;vY=(e0y*a.v+e1y*b.v+e2y*c.v)*inverse;rowU=(E0*a.u+E1*b.u+E2*c.u)*inverse;rowV=(E0*a.v+E1*b.v+E2*c.v)*inverse;}
+      var nxX=0,nxY=0,nyX=0,nyY=0,nzX=0,nzY=0,rowNX=0,rowNY=0,rowNZ=0;
+      if(smoothNormals){
+        nxX=(e0x*a.nx+e1x*b.nx+e2x*c.nx)*inverse;nxY=(e0y*a.nx+e1y*b.nx+e2y*c.nx)*inverse;rowNX=(E0*a.nx+E1*b.nx+E2*c.nx)*inverse;
+        nyX=(e0x*a.ny+e1x*b.ny+e2x*c.ny)*inverse;nyY=(e0y*a.ny+e1y*b.ny+e2y*c.ny)*inverse;rowNY=(E0*a.ny+E1*b.ny+E2*c.ny)*inverse;
+        nzX=(e0x*a.nz+e1x*b.nz+e2x*c.nz)*inverse;nzY=(e0y*a.nz+e1y*b.nz+e2y*c.nz)*inverse;rowNZ=(E0*a.nz+E1*b.nz+E2*c.nz)*inverse;
+      }
       for(var y=y0;y<=y1;y++){
         // Solve the three edge inequalities once per scanline. Long, narrow
         // rods then visit only their covered pixels, not their large rectangles.
@@ -128,10 +143,15 @@
             var mu=u/d,mv=v/d,lut=clamp(math.round((mu+1)*511.5),0,1023),tick=mv*17;
             pixels[index]=(mu>=.05&&mu<=.23&&tick-math.floor(tick)>=.92)?mirrorTicks[lut]:mirrorColors[lut];
           }
+        }else if(smoothNormals){
+          var nx=rowNX+nxX*start,ny=rowNY+nyX*start,nz=rowNZ+nzX*start,sign=item.normalSign;
+          // Normals/w interpolate with the same perspective correction as the
+          // depth and mirror coordinates. Normalization cancels the common /w.
+          for(x=start;x<=end;x++,index++,d+=dX,nx+=nxX,ny+=nyX,nz+=nzX)if(d>=depth[index]){depth[index]=d;pixels[index]=shadeNormal(item,nx*sign,ny*sign,nz*sign,true);}
         }else{
           for(x=start;x<=end;x++,index++,d+=dX)if(d>=depth[index]){depth[index]=d;pixels[index]=color;}
         }
-        E0+=e0y;E1+=e1y;E2+=e2y;rowDepth+=dY;rowU+=uY;rowV+=vY;
+        E0+=e0y;E1+=e1y;E2+=e2y;rowDepth+=dY;rowU+=uY;rowV+=vY;rowNX+=nxY;rowNY+=nyY;rowNZ+=nzY;
       }
     }
     function triangle(a,b,c,item,color){
@@ -175,11 +195,13 @@
       var w=math.max(1,math.round(cssWidth*ratio)),h=math.max(1,math.round(cssHeight*ratio));
       if(w!==width||h!==height){width=w;height=h;canvas.width=w;canvas.height=h;try{imageData=ctx.createImageData(w,h);}catch(error){global.YoungApparatusSoftwareRenderer.lastError=String(error);return null;}pixels=new Uint32Array(imageData.data.buffer,imageData.data.byteOffset,w*h);depth=new Float64Array(w*h);}
       pixels.fill(0);depth.fill(0);compile(model,filter||function(){return true;},key||'');mirrorReady=false;
+      var eye=view.basis.eye,hx=LIGHT[0]+eye[0],hy=LIGHT[1]+eye[1],hz=LIGHT[2]+eye[2],hn=math.hypot(hx,hy,hz)||1;halfX=hx/hn;halfY=hy/hn;halfZ=hz/hn;
       for(var i=0;i<polygons.length;i++){
         var item=polygons[i],screen=item.screen;
-        for(var j=0;j<screen.length;j++)projectVertex(screen[j],item.vertices[j],item.uv[j]);
+        for(var j=0;j<screen.length;j++)projectVertex(screen[j],item.vertices[j],item.uv[j],item.vertexNormals&&item.vertexNormals[j]);
         if(item.glass&&!mirrorReady)prepareMirror(item);
-        var n=item.normal,eye=view.basis.eye,color=shade(item,n[0]*eye[0]+n[1]*eye[1]+n[2]*eye[2]<0);
+        var n=item.normal,back=n[0]*eye[0]+n[1]*eye[1]+n[2]*eye[2]<0;item.normalSign=back?-1:1;item.highlight=item.part&&item.part===(PARTS[view.active]||0)?(view.selected?.13:.035):0;
+        var color=shade(item,back);
         for(j=0;j<item.triangles.length;j++){var t=item.triangles[j];triangle(screen[t[0]],screen[t[1]],screen[t[2]],item,color);}
       }
       for(i=0;i<lines.length;i++){

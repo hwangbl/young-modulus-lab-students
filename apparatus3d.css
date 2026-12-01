@@ -33,3 +33,114 @@
 @media(max-width:660px){.ya3d{padding-top:64px}.ya3d--compact{padding-top:0}.ya3d-presets{padding:9px;gap:5px}.ya3d-presets button{font-size:12px;padding:6px 8px;flex:1 1 auto}.ya3d-view,.ya3d--compact .ya3d-view,.hero-stage-3d .ya3d--compact .ya3d-view{height:390px}.ya3d-view.has-photo{height:auto;grid-template-columns:1fr;grid-template-rows:360px 280px}.ya3d-view.has-photo .ya3d-reference{border-left:0;border-top:1px solid #d7e1e6}.ya3d-controls{padding:10px;gap:7px}.ya3d-controls p{flex-basis:100%}.ya3d-zoom{flex-basis:100%;min-width:0;max-width:none}.ya3d-buttons{gap:4px;justify-content:space-between;width:100%}.ya3d-buttons button{padding:6px 8px}.ya3d-parts{padding-left:10px;padding-right:10px}.ya3d-note{padding-left:10px;padding-right:10px}.ya3d-view-tag,.ya3d-mass{font-size:11px}.ya3d-explain{padding-left:10px;padding-right:10px}}
 @media(prefers-reduced-motion:reduce){.ya3d *{transition:none!important;animation:none!important}}
 @media print{.ya3d-presets,.ya3d-controls,.ya3d-explain,.ya3d-parts,.ya3d-part-info,.ya3d-view-tag{display:none!important}.ya3d{padding:0}.ya3d-view,.ya3d--compact .ya3d-view{height:440px;break-inside:avoid}.ya3d-note{padding-top:6px}}
+
+/* Viewing space is independent of the dimensions of the instrument. */
+.ya3d{min-width:0;box-sizing:border-box}
+.ya3d .ya3d-presets button[data-focus],
+.ya3d .ya3d-buttons button[data-view],
+.ya3d .ya3d-parts button[data-part]{font-size:.875rem;min-height:40px;padding:8px 11px}
+.ya3d .ya3d-buttons button[data-view="in"],
+.ya3d .ya3d-buttons button[data-view="out"]{font-size:1.125rem;min-width:40px;width:40px;padding:4px}
+.ya3d .ya3d-buttons button[data-view="expand"]{border-color:#6c94a7;background:#edf5f8;color:#214e63;font-weight:600}
+.ya3d .ya3d-controls{gap:10px 16px}
+.ya3d .ya3d-controls p{flex:1 1 260px;font-size:.8125rem!important;line-height:1.55}
+.ya3d .ya3d-zoom{font-size:.875rem;flex:1 1 240px;min-width:0;max-width:340px}
+.ya3d .ya3d-zoom input{height:32px}
+.ya3d .ya3d-buttons{gap:6px;flex:1 1 100%;justify-content:flex-start;min-width:0}
+.ya3d .ya3d-view-tag,.ya3d .ya3d-mass{font-size:.8125rem}
+.ya3d .ya3d-stage{min-width:0;min-height:0;height:100%}
+.hero-stage-3d .ya3d.ya3d--compact:not(.ya3d--expanded)>.ya3d-presets{grid-column:1;grid-row:1}
+.hero-stage-3d .ya3d.ya3d--compact:not(.ya3d--expanded)>.ya3d-view{grid-column:1;grid-row:2;height:clamp(490px,58vh,640px)}
+.hero-stage-3d .ya3d.ya3d--compact:not(.ya3d--expanded)>.observation-host{grid-column:2;grid-row:1/8}
+.hero-stage-3d .ya3d.ya3d--compact:not(.ya3d--expanded)>.ya3d-controls{grid-column:1;grid-row:3}
+.hero-stage-3d .ya3d.ya3d--compact:not(.ya3d--expanded)>.ya3d-parts{grid-column:1;grid-row:4}
+.hero-stage-3d .ya3d.ya3d--compact:not(.ya3d--expanded)>.ya3d-part-info{grid-column:1;grid-row:5}
+.hero-stage-3d .ya3d.ya3d--compact:not(.ya3d--expanded)>.ya3d-explain{grid-column:1;grid-row:6}
+.hero-stage-3d .ya3d.ya3d--compact:not(.ya3d--expanded)>.ya3d-note{grid-column:1;grid-row:7}
+
+/* A viewport-sized instrument view keeps the actual model scale unchanged. */
+.ya3d.ya3d--expanded{position:fixed;inset:0;z-index:1000;display:flex!important;flex-direction:column;width:100%;height:100vh;height:100dvh;margin:0;padding:0!important;border:0;border-radius:0;background:#fff;overflow:auto;overscroll-behavior:contain}
+.ya3d.ya3d--expanded>.ya3d-presets{order:0;flex:0 0 auto;padding:10px 16px;gap:6px}
+.ya3d.ya3d--expanded>.ya3d-view{order:1;flex:1 1 auto;width:100%;height:auto!important;min-height:180px;grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,1fr)}
+.ya3d.ya3d--expanded>.ya3d-view.has-photo{grid-template-columns:minmax(0,1.5fr) minmax(220px,1fr);grid-template-rows:minmax(0,1fr)}
+.ya3d.ya3d--expanded .ya3d-stage{height:100%!important;min-height:0!important}
+.ya3d.ya3d--expanded .ya3d-reference{max-height:none;min-height:0;padding:14px;overflow:hidden}
+.ya3d.ya3d--expanded>.ya3d-controls{order:2;flex:0 0 auto;padding:10px 16px;background:#fff;gap:8px 18px}
+.ya3d.ya3d--expanded>.ya3d-controls p{display:none}
+.ya3d.ya3d--expanded .ya3d-zoom{flex:1 1 230px;max-width:340px}
+.ya3d.ya3d--expanded .ya3d-buttons{flex:1 1 auto;justify-content:flex-end}
+.ya3d.ya3d--expanded>.observation-host,
+.ya3d.ya3d--expanded>.ya3d-parts,
+.ya3d.ya3d--expanded>.ya3d-part-info,
+.ya3d.ya3d--expanded>.ya3d-explain,
+.ya3d.ya3d--expanded>.ya3d-note{display:none!important}
+.ya3d.ya3d--expanded .ya3d-buttons button[data-view="expand"]{background:#254f66;border-color:#254f66;color:#fff}
+
+@media(max-width:950px){
+  .hero-stage-3d .ya3d.ya3d--compact:not(.ya3d--expanded)>.ya3d-view{height:480px}
+}
+@media(max-width:660px){
+  .ya3d .ya3d-presets{gap:6px;padding:10px}
+  .ya3d .ya3d-presets button[data-focus]{flex:1 1 auto;min-width:0;padding:8px 9px}
+  .ya3d .ya3d-controls{padding:10px;gap:9px}
+  .ya3d .ya3d-controls p{flex-basis:100%}
+  .ya3d .ya3d-zoom{max-width:none;flex-basis:100%}
+  .ya3d .ya3d-buttons{gap:6px;justify-content:flex-start}
+  .ya3d .ya3d-buttons button[data-view]{padding:8px 10px;flex:0 1 auto}
+  .hero-stage-3d .ya3d.ya3d--compact:not(.ya3d--expanded)>.ya3d-view{height:410px}
+  .hero-stage-3d .ya3d.ya3d--compact:not(.ya3d--expanded)>.ya3d-view.has-photo{height:auto;grid-template-columns:minmax(0,1fr);grid-template-rows:410px 280px}
+  .ya3d.ya3d--expanded>.ya3d-presets{padding:8px 10px;gap:5px}
+  .ya3d.ya3d--expanded>.ya3d-view.has-photo{grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(180px,1.6fr) minmax(110px,1fr)}
+  .ya3d.ya3d--expanded .ya3d-reference{padding:8px;border-left:0;border-top:1px solid #d7e1e6}
+  .ya3d.ya3d--expanded .ya3d-reference figcaption{font-size:12px;line-height:1.4}
+  .ya3d.ya3d--expanded>.ya3d-controls{padding:8px 10px;gap:6px}
+  .ya3d.ya3d--expanded .ya3d-zoom{max-width:none;flex:1 1 100%}
+  .ya3d.ya3d--expanded .ya3d-buttons{justify-content:flex-start;gap:5px}
+}
+@media(max-width:390px){
+  .ya3d .ya3d-buttons button[data-view]{padding:8px}
+  .hero-stage-3d .ya3d.ya3d--compact:not(.ya3d--expanded)>.ya3d-view{height:390px}
+}
+@media(max-height:560px){
+  .ya3d.ya3d--expanded>.ya3d-presets{flex-wrap:nowrap;overflow-x:auto;padding:6px 10px}
+  .ya3d.ya3d--expanded .ya3d-presets button[data-focus]{flex:0 0 auto}
+  .ya3d.ya3d--expanded>.ya3d-view{min-height:140px}
+  .ya3d.ya3d--expanded>.ya3d-view.has-photo{grid-template-columns:minmax(0,1.4fr) minmax(130px,.8fr);grid-template-rows:minmax(0,1fr)}
+  .ya3d.ya3d--expanded .ya3d-reference{border-top:0;border-left:1px solid #d7e1e6;padding:6px}
+  .ya3d.ya3d--expanded .ya3d-reference figcaption{display:none}
+  .ya3d.ya3d--expanded>.ya3d-controls{padding:6px 10px}
+  .ya3d.ya3d--expanded .ya3d-zoom{flex:1 1 180px;max-width:250px}
+}
+@media print{
+  .ya3d.ya3d--expanded{position:relative;inset:auto;display:block!important;height:auto;overflow:visible}
+  .ya3d.ya3d--expanded>.ya3d-view{height:510px!important;min-height:0}
+}
+
+/* Looking through the eyepiece keeps the model's camera and experiment state. */
+.ya3d .ya3d-eyepiece[hidden]{display:none!important}
+.ya3d .ya3d-eyepiece{position:absolute;inset:0;z-index:4;display:flex;flex-direction:column;align-items:stretch;gap:8px;padding:14px 18px;box-sizing:border-box;background:linear-gradient(#f5f8f8,#e5edef);color:#244b5b}
+.ya3d .ya3d-eyepiece-head{display:flex;align-items:center;justify-content:space-between;gap:12px;flex:0 0 auto}
+.ya3d .ya3d-eyepiece-head strong{display:block;font-size:15px;font-weight:650}
+.ya3d .ya3d-eyepiece-head [data-eye-reading]{display:block;margin-top:4px;font-size:13px;line-height:1.4;color:#607a87}
+.ya3d .ya3d-eyepiece-head button{min-height:40px;flex:0 0 auto;border:1px solid #7595a5;border-radius:5px;background:#fff;padding:8px 12px;color:#2c596d;font-family:inherit;font-size:14px;font-weight:500;line-height:1.4;cursor:pointer}
+.ya3d .ya3d-eyepiece-image{flex:1 1 auto;min-width:0;min-height:0;display:flex;align-items:center;justify-content:center;overflow:hidden}
+.ya3d .ya3d-eyepiece-image svg{display:block;flex:1 1 auto;min-width:0;width:100%;height:100%;max-width:540px;max-height:540px}
+.ya3d .ya3d-eyepiece-status{flex:0 0 auto;margin:0;text-align:center;color:#55717e;font-size:13px;line-height:1.55}
+.ya3d .ya3d-stage.is-looking>.ya3d-canvas,
+.ya3d .ya3d-stage.is-looking>.ya3d-view-tag,
+.ya3d .ya3d-stage.is-looking>.ya3d-mass{visibility:hidden}
+.ya3d.is-looking .ya3d-buttons button:disabled,
+.ya3d.is-looking .ya3d-zoom{opacity:.42}
+.ya3d .ya3d-buttons button[data-view="eyepiece"][aria-pressed="true"]{background:#254f66;border-color:#254f66;color:#fff}
+@media(max-width:660px){
+  .ya3d .ya3d-eyepiece{padding:10px;gap:5px}
+  .ya3d .ya3d-eyepiece-head strong{font-size:14px}
+  .ya3d .ya3d-eyepiece-head [data-eye-reading],.ya3d .ya3d-eyepiece-status{font-size:12px}
+  .ya3d .ya3d-eyepiece-head button{padding:7px 10px}
+}
+@media(max-height:560px){
+  .ya3d.ya3d--expanded .ya3d-eyepiece{padding:6px 10px;gap:3px}
+  .ya3d.ya3d--expanded .ya3d-eyepiece-head [data-eye-reading]{display:none}
+  .ya3d.ya3d--expanded .ya3d-eyepiece-head button{min-height:32px;padding:5px 10px}
+  .ya3d.ya3d--expanded .ya3d-eyepiece-status{font-size:11px}
+}

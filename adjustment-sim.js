@@ -2,8 +2,8 @@
   'use strict';
 
   // This exercise has its own state and never writes into real laboratory data.
-  var VERSION = 'adjustment-practice-20261130-v2';
-  var serial = 0;
+  var VERSION = 'adjustment-practice-20261201-eyepiece-v3';
+  var serial = 0, eyepieceSerial = 0;
   var DEG = Math.PI / 180;
   var PX_PER_MM = 6;
   var PARAMS = {
@@ -119,6 +119,50 @@
       eyeReady: eyeReady, objectiveReady: objectiveReady, noParallax: noParallax,
       tested: tested, horizontalReticle: horizontalReticle, ready: gates[state.step] || false, gates: gates, issue: issue };
   }
+  function scopeSVG(e, vibration, uid) {
+    var a = e.adjustment, imageX = e.imageX, reading = e.readingMM + (vibration || 0), ticks = '';
+    // Keep the graduation itself static in world units; increased readings
+    // translate its image against the fixed horizontal reticle.
+    var lo = Math.floor(reading - 34), hi = Math.ceil(reading + 34);
+    for (var mm = lo; mm <= hi; mm++) {
+      var y = 190 - (mm - reading) * PX_PER_MM, major = mm % 10 === 0, half = mm % 5 === 0;
+      ticks += '<path d="M' + (imageX - 33) + ' ' + y.toFixed(2) + 'h' + (major ? 30 : half ? 23 : 15) + '" stroke="#394343" stroke-width="' + (major ? 1.3 : .8) + '"/>';
+      if (major) ticks += '<text x="' + (imageX + 5) + '" y="' + (y + 4.5).toFixed(2) + '" fill="#805f57" font-size="14" font-family="Georgia,serif">' + mm + '</text>';
+    }
+    return '<svg viewBox="0 0 380 380" role="img" aria-label="目镜视野：' + escape(e.issue) + '"><defs>' +
+      '<clipPath id="' + uid + '-field"><circle cx="190" cy="190" r="162"/></clipPath>' +
+      '<radialGradient id="' + uid + '-glass"><stop stop-color="#d4d8d4"/><stop offset=".68" stop-color="#b6bfbf"/><stop offset="1" stop-color="#555f66"/></radialGradient>' +
+      '<radialGradient id="' + uid + '-shade"><stop offset=".65" stop-color="#081015" stop-opacity="0"/><stop offset="1" stop-color="#081015" stop-opacity=".88"/></radialGradient>' +
+      '<linearGradient id="' + uid + '-ruler"><stop stop-color="#e3e6dc"/><stop offset=".5" stop-color="#f4f3e9"/><stop offset="1" stop-color="#cdd4cd"/></linearGradient>' +
+      '<filter id="' + uid + '-reticle"><feGaussianBlur stdDeviation="' + e.reticleBlur.toFixed(3) + '"/></filter>' +
+      '<filter id="' + uid + '-image" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="' + e.imageBlur.toFixed(3) + '"/></filter></defs>' +
+      '<circle cx="190" cy="190" r="180" fill="#131e25"/><circle cx="190" cy="190" r="168" fill="#070d12"/>' +
+      '<g clip-path="url(#' + uid + '-field)"><circle cx="190" cy="190" r="162" fill="' + (e.visible ? 'url(#' + uid + '-glass)' : '#303d44') + '"/>' +
+      (e.visible ? '<g filter="url(#' + uid + '-image)"><path d="M67 -20h35v430H67z M285 -20h22v430h-22z" fill="#657077" opacity=".35"/><path d="M35 254h310v17H35z" fill="#ced4d3" opacity=".35"/><rect x="' + (imageX - 37).toFixed(2) + '" y="-30" width="74" height="440" fill="url(#' + uid + '-ruler)"/><path d="M' + (imageX - 36).toFixed(2) + ' -30v440" stroke="#8d9898"/>' + ticks + '</g>' : '<text x="190" y="239" fill="#b8c7ce" text-anchor="middle" font-size="12">' + (!a.leverPlaced ? '尚未放置光杠杆' : '标尺像尚未进入视场') + '</text>') +
+      '<g transform="rotate(' + a.crosshairRoll + ' 190 190)" filter="url(#' + uid + '-reticle)" stroke="#172123" stroke-width="1.15"><path d="M28 190H352M190 28V352"/><path d="M164 150h52M164 230h52" stroke-width=".8"/></g><circle cx="190" cy="190" r="162" fill="url(#' + uid + '-shade)"/></g></svg>';
+  }
+
+  // This is the ideal, already-aligned view used by the standalone apparatus.
+  // The guided exercise provides its own getter, so missing setup stays missing.
+  function eyepieceView(context) {
+    context = context || {};
+    var state = initial(), aligned = {};
+    Object.keys(PARAMS).forEach(function (key) { aligned[key] = 0; });
+    aligned.eyepiece = 50; aligned.objectiveFocus = 65; aligned.leverPlaced = true;
+    state.adjustment = Object.assign(aligned, context.adjustment || {});
+    state.preloaded = true; state.eyeRange = { minX: -1, maxX: 1, minY: 0, maxY: 0 };
+    var e = evaluate(state), p = physics(context.mass), oldIdeal = e.physics.idealReadingMM;
+    if (context.extension !== undefined && context.extension !== null && Number.isFinite(Number(context.extension))) {
+      p.extensionMM = Math.max(0, Number(context.extension));
+      p.deltaMM = 2 * p.D * p.extensionMM / p.b;
+      p.idealReadingMM = 20 + p.deltaMM; p.theta = p.extensionMM * .001 / p.b;
+    }
+    e.readingMM += p.idealReadingMM - oldIdeal; e.physics = p;
+    var clear = e.visible && e.eyeReady && e.objectiveReady && e.noParallax;
+    if (clear) e.issue = '水平叉丝固定，标尺像随载荷移动；按叉丝交点读数。';
+    return { svg: scopeSVG(e, 0, 'yeye-' + (++eyepieceSerial)), status: e.issue,
+      reading: !e.visible ? '标尺像尚未进入视场' : !clear ? '先调焦，再估读标尺' : p.mass === 10 ? '10 kg · 换向点，不记录' : '总质量 ' + p.mass.toFixed(2) + ' kg · 标尺读数 ' + e.readingMM.toFixed(1) + ' mm', live: false };
+  }
   function mount(host, options) {
     if (!host || !host.ownerDocument) return { destroy: function () {}, inspect: initial };
     options = options || {};
@@ -140,7 +184,7 @@
     var next = $('[data-adj-action="next"]'), guide = $('[data-adj-action="guide"]');
     var shortcutNotice = '';
     if (global.YoungApparatus3D && global.YoungApparatus3D.mount) {
-      viewer = global.YoungApparatus3D.mount($('[data-adj-viewer]'), { mass: 2, adjustment: clone(state.adjustment), assetBase: options.assetBase || 'assets/', assetMap: options.assetMap });
+      viewer = global.YoungApparatus3D.mount($('[data-adj-viewer]'), { mass: 2, adjustment: clone(state.adjustment), assetBase: options.assetBase || 'assets/', assetMap: options.assetMap, getEyepieceView: getEyepieceView });
     } else $('[data-adj-viewer]').innerHTML = '<p class="yadj-fallback">三维模型暂不可用；仍可练习调节顺序与目镜观察。</p>';
 
     function slider(key, help) {
@@ -179,29 +223,14 @@
         (q.direction === 'turn' ? '<p class="yadj-turn">10 kg 仅用于换向，不设读数输入。待稳定后，卸下 1 kg 回到 9 kg，开始减载读数。</p>' : '<label class="yadj-reading"><span>水平叉丝对应的标尺读数 / mm</span><input type="number" step="0.1" inputmode="decimal" data-adj-entry placeholder="估读到 0.1 mm" value="' + escape(state.entry) + '" ' + (state.recorded || state.done ? 'disabled' : '') + '></label><button type="button" class="yadj-setup-button" data-adj-action="record" ' + (state.recorded || state.done || !state.settled ? 'disabled' : '') + '>' + (state.recorded ? '✓ 本点已记录' : '记录当前读数') + '</button>') +
         '<details class="yadj-measure-eyes"><summary>移动眼睛复核视差</summary>' + slider('eyeX', '调节已锁定；允许移动眼睛复核，不改变仪器设置。') + slider('eyeY', '无视差时，刻度与叉丝的对应关系保持不变。') + '</details><button type="button" class="yadj-quiet yadj-restart" data-adj-action="restart">保留调节，重测一轮</button>';
     }
-    function scopeSVG(e, vibration) {
-      var a = state.adjustment, imageX = e.imageX, reading = e.readingMM + (vibration || 0), ticks = '';
-      // Keep the graduation itself static in world units; increased readings
-      // translate its image against the fixed horizontal reticle.
-      var lo = Math.floor(reading - 34), hi = Math.ceil(reading + 34);
-      for (var mm = lo; mm <= hi; mm++) {
-        var y = 190 - (mm - reading) * PX_PER_MM, major = mm % 10 === 0, half = mm % 5 === 0;
-        ticks += '<path d="M' + (imageX - 33) + ' ' + y.toFixed(2) + 'h' + (major ? 30 : half ? 23 : 15) + '" stroke="#394343" stroke-width="' + (major ? 1.3 : .8) + '"/>';
-        if (major) ticks += '<text x="' + (imageX + 5) + '" y="' + (y + 4.5).toFixed(2) + '" fill="#805f57" font-size="14" font-family="Georgia,serif">' + mm + '</text>';
-      }
-      return '<svg viewBox="0 0 380 380" role="img" aria-label="目镜视野：' + escape(e.issue) + '"><defs>' +
-        '<clipPath id="' + uid + '-field"><circle cx="190" cy="190" r="162"/></clipPath>' +
-        '<radialGradient id="' + uid + '-glass"><stop stop-color="#d4d8d4"/><stop offset=".68" stop-color="#b6bfbf"/><stop offset="1" stop-color="#555f66"/></radialGradient>' +
-        '<radialGradient id="' + uid + '-shade"><stop offset=".65" stop-color="#081015" stop-opacity="0"/><stop offset="1" stop-color="#081015" stop-opacity=".88"/></radialGradient>' +
-        '<linearGradient id="' + uid + '-ruler"><stop stop-color="#e3e6dc"/><stop offset=".5" stop-color="#f4f3e9"/><stop offset="1" stop-color="#cdd4cd"/></linearGradient>' +
-        '<filter id="' + uid + '-reticle"><feGaussianBlur stdDeviation="' + e.reticleBlur.toFixed(3) + '"/></filter>' +
-        '<filter id="' + uid + '-image" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="' + e.imageBlur.toFixed(3) + '"/></filter></defs>' +
-        '<circle cx="190" cy="190" r="180" fill="#131e25"/><circle cx="190" cy="190" r="168" fill="#070d12"/>' +
-        '<g clip-path="url(#' + uid + '-field)"><circle cx="190" cy="190" r="162" fill="' + (e.visible ? 'url(#' + uid + '-glass)' : '#303d44') + '"/>' +
-        (e.visible ? '<g filter="url(#' + uid + '-image)"><path d="M67 -20h35v430H67z M285 -20h22v430h-22z" fill="#657077" opacity=".35"/><path d="M35 254h310v17H35z" fill="#ced4d3" opacity=".35"/><rect x="' + (imageX - 37).toFixed(2) + '" y="-30" width="74" height="440" fill="url(#' + uid + '-ruler)"/><path d="M' + (imageX - 36).toFixed(2) + ' -30v440" stroke="#8d9898"/>' + ticks + '</g>' : '<text x="190" y="239" fill="#b8c7ce" text-anchor="middle" font-size="12">' + (!a.leverPlaced ? '尚未放置光杠杆' : '标尺像尚未进入视场') + '</text>') +
-        '<g transform="rotate(' + a.crosshairRoll + ' 190 190)" filter="url(#' + uid + '-reticle)" stroke="#172123" stroke-width="1.15"><path d="M28 190H352M190 28V352"/><path d="M164 150h52M164 230h52" stroke-width=".8"/></g><circle cx="190" cy="190" r="162" fill="url(#' + uid + '-shade)"/></g></svg>';
+    function renderScope(e, vibration) { scope.innerHTML = scopeSVG(e, vibration, uid); }
+    function getEyepieceView() {
+      var e = evaluate(state), current = scope.innerHTML || scopeSVG(e, 0, uid);
+      return { svg: current.split(uid + '-').join(uid + '-peek-'),
+        status: state.step === 7 && !state.settled ? '载荷刚改变，请等待装置稳定后读数。' : e.issue,
+        reading: massAtStep().toFixed(2) + ' kg · ' + (massAtStep() === 10 ? '换向点，不记录' : '读取水平叉丝与标尺的交点'),
+        live: state.step === 7 && !state.settled };
     }
-    function renderScope(e, vibration) { scope.innerHTML = scopeSVG(e, vibration); }
     function massAtStep() { return state.step === 7 ? SEQUENCE[state.seqIndex].mass : 2; }
     function countRecords() { return Object.keys(state.records.up).length + Object.keys(state.records.down).length; }
     function updateViewer() {
@@ -413,5 +442,5 @@
       }
     };
   }
-  global.YoungAdjustmentSim = { version: VERSION, mount: mount, physics: physics, evaluate: evaluate, initial: initial, sequence: clone(SEQUENCE) };
+  global.YoungAdjustmentSim = { version: VERSION, mount: mount, physics: physics, evaluate: evaluate, eyepieceView: eyepieceView, initial: initial, sequence: clone(SEQUENCE) };
 })(window);

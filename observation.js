@@ -209,6 +209,16 @@
     update(options);
     return {
       update,
+      getEyepieceView() {
+        if (destroyed) return null;
+        // Clone the currently painted frame, including its in-flight scale motion.
+        // Give every SVG definition and ARIA reference a separate namespace.
+        const source = find('.yo-scope');
+        return { svg: source.outerHTML.split(id + '-').join(id + '-peek-'),
+          status: el.desc.textContent,
+          reading: state.mass === 10 ? '10 kg · 换向点，不记录' : '标尺读数 ' + fixed(state.reading, 1) + ' mm',
+          live: frame !== null };
+      },
       destroy() {
         if (destroyed) return;
         destroyed = true;

@@ -22,14 +22,14 @@
     function upload(model,filter,key){
       if(model===cacheModel&&key===cacheKey)return;cacheModel=model;cacheKey=key;
       var tris=[],lines=[],materials=global.YoungApparatusModel.materials,mirror=model.layout.mirror,normal=mirror.normal,up=[0,normal[2],-normal[1]];
-      function push(list,p,f,plain){var m=materials[f.material]||materials.silver,c=rgb(f.color||m.color),n=f.n||[0,1,0],kind=plain?4:f.material==='glass'?2:(f.material==='chrome'||f.material==='wire')?0:1;
+      function push(list,p,f,plain,vertexNormal){var m=materials[f.material]||materials.silver,c=rgb(f.color||m.color),n=vertexNormal||f.n||[0,1,0],kind=plain?4:f.material==='glass'?2:(f.material==='chrome'||f.material==='wire')?0:1;
         var x=(p[0]-mirror.center[0])/mirror.radius,y=((p[1]-mirror.center[1])*up[1]+(p[2]-mirror.center[2])*up[2])/mirror.radius;
         list.push(p[0],p[1],p[2],n[0],n[1],n[2],c[0],c[1],c[2],c[3],kind,m.metalness||0,PARTS[f.part]||0,x,y);
       }
       model.faces.forEach(function(f){if(!filter(f))return;if(f.line){
         if(f.dash&&f.dash.length){var a=f.v[0],b=f.v[1],pieces=40;for(var k=0;k<pieces;k+=2){var p=a.map(function(v,i){return v+(b[i]-v)*k/pieces;}),q=a.map(function(v,i){return v+(b[i]-v)*(k+1)/pieces;});push(lines,p,f,true);push(lines,q,f,true);}}
         else for(var j=1;j<f.v.length;j++){push(lines,f.v[j-1],f,true);push(lines,f.v[j],f,true);}return;
-      }for(var i=1;i<f.v.length-1;i++){push(tris,f.v[0],f,false);push(tris,f.v[i],f,false);push(tris,f.v[i+1],f,false);}});
+      }for(var i=1;i<f.v.length-1;i++){var vn=f.vertexNormals;push(tris,f.v[0],f,false,vn&&vn[0]);push(tris,f.v[i],f,false,vn&&vn[i]);push(tris,f.v[i+1],f,false,vn&&vn[i+1]);}});
       // At full-apparatus scale the real wire is subpixel thin. Its central
       // segment is still depth-tested, so it never shows through the mirror.
       var wire={part:'wire',subpart:'loading_wire',material:'wire',color:'#737d7f',v:[model.layout.wire.top,model.layout.wire.bottom],line:true};

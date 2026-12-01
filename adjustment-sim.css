@@ -6,3 +6,31 @@
 @media(max-width:760px){.yadj-intro{align-items:flex-start;gap:14px}.yadj-intro>.yadj-quiet{font-size:10px;padding:7px 9px}.yadj-intro p:last-child{font-size:12px}.yadj-layout{grid-template-columns:minmax(0,1fr)}.yadj-control-panel{position:static;grid-row:2;padding:22px}.yadj-steps{grid-template-columns:repeat(4,minmax(0,1fr));border-radius:10px}.yadj-steps li:nth-child(4){border-right:0}.yadj-steps li:nth-child(-n+4){border-bottom:1px solid var(--adj-line)}.yadj-steps li{padding:9px 5px;font-size:10px}.yadj-steps li small{display:none}.yadj-steps li>span{width:20px;height:20px}.yadj-model-panel .ya3d-stage{height:380px}.yadj-scope-body{grid-template-columns:minmax(160px,1fr) minmax(130px,.8fr);gap:15px}.yadj-scope-caption dl{grid-template-columns:1fr}.yadj-scope-caption dl>div{display:grid;grid-template-columns:38px 1fr}.yadj-scope-panel{padding:17px}.yadj-record-panel{padding:18px}.yadj-settings ul{grid-template-columns:1fr 1fr}.yadj-control-panel h3{font-size:22px}.yadj-slider{margin-top:21px}.yadj-slider input[type=range]{height:30px}.yadj-slider small{font-size:11px}.yadj-slider>span{font-size:13px}}
 @media(max-width:430px){.yadj-intro{display:block}.yadj-intro>.yadj-quiet{margin-top:12px}.yadj-steps li{font-size:9px}.yadj-model-panel .ya3d-stage{height:340px;min-height:300px}.yadj-scope-body{grid-template-columns:1fr;gap:7px}.yadj-scope{max-width:270px}.yadj-scope-caption dl{grid-template-columns:repeat(3,1fr)}.yadj-scope-caption dl>div{display:block}.yadj-scope-caption{font-size:11px}.yadj-scope-caption dd{font-size:10px}.yadj-section-title>span{font-size:9px}.yadj-control-panel{padding:19px}.yadj-actions{display:grid;grid-template-columns:1fr}.yadj-primary,.yadj-secondary{padding:12px;font-size:12px}.yadj th,.yadj td{padding:9px 11px;white-space:nowrap}.yadj-record-panel{padding:15px}.yadj-model-panel .ya3d-zoom{min-width:0}}
 @media(prefers-reduced-motion:reduce){.yadj *{scroll-behavior:auto}}
+
+/* Use one height for the model viewport and its canvas at every screen width. */
+.yadj-model-panel .ya3d:not(.ya3d--expanded) .ya3d-view{height:clamp(440px,56vh,590px)}
+.yadj-model-panel .ya3d .ya3d-stage{height:100%;min-height:0}
+.yadj-model-panel .ya3d .ya3d-reference{max-height:none}
+.yadj-model-panel .ya3d .ya3d-presets button[data-focus],
+.yadj-model-panel .ya3d .ya3d-buttons button[data-view]{font-size:.875rem;min-height:40px}
+.yadj-model-actions button{font-size:.875rem;min-height:44px}
+.yadj-nudges button{font-size:.875rem;min-height:40px}
+.yadj .yadj-camera-note{font-size:.8125rem;line-height:1.65}
+@media(max-width:1000px){
+  .yadj-layout{grid-template-columns:minmax(0,1.25fr) minmax(275px,.85fr)}
+  .yadj-model-panel .ya3d:not(.ya3d--expanded) .ya3d-view{height:440px}
+}
+@media(max-width:860px){
+  .yadj-layout{grid-template-columns:minmax(0,1fr)}
+  .yadj-control-panel{position:static;grid-row:2}
+  .yadj-model-panel .ya3d:not(.ya3d--expanded) .ya3d-view{height:460px}
+}
+@media(max-width:660px){
+  .yadj-model-panel .ya3d:not(.ya3d--expanded) .ya3d-view{height:410px}
+  .yadj-model-panel .ya3d:not(.ya3d--expanded) .ya3d-view.has-photo{height:auto;grid-template-columns:minmax(0,1fr);grid-template-rows:410px 280px}
+}
+@media(max-width:390px){
+  .yadj-model-panel .ya3d:not(.ya3d--expanded) .ya3d-view{height:390px}
+  .yadj-model-actions{padding:11px;gap:8px}
+  .yadj-model-actions button{flex-basis:100%}
+}
