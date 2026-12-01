@@ -175,12 +175,13 @@
     host.classList.add('yadj');
     host.innerHTML = '<div class="yadj-intro"><div><p class="yadj-eyebrow">FROM SETUP TO READING</p><h2>亲手调好，再开始测量</h2><p>逐个操作真实仪器上的调节点，观察三维装置和目镜视野一起变化。</p></div><button type="button" class="yadj-quiet" data-adj-action="reset">恢复未调状态</button></div>' +
       '<ol class="yadj-steps" aria-label="实验调节流程">' + STEPS.map(function (step, i) { return '<li data-adj-step="' + i + '"><span>' + (i + 1) + '</span><b>' + step[0] + '</b><small></small></li>'; }).join('') + '</ol>' +
-      '<div class="yadj-layout"><div class="yadj-observations"><section class="yadj-model-panel" aria-label="装置调节模型"><div class="yadj-model-actions" role="group" aria-label="装置调节入口"><button type="button" data-adj-action="adjust-lever" aria-controls="' + uid + '-controls">调整光杠杆</button><button type="button" data-adj-action="move-stand" aria-controls="' + uid + '-controls">移动望远镜与支架</button></div><p class="yadj-model-feedback" data-adj-model-feedback role="status" aria-live="polite" hidden></p><div data-adj-viewer></div><p class="yadj-camera-note">三维缩放只改变观察画面的大小；镜面侧轴和支架平移可从模型上方入口调整。伸长显示放大，读数保持真实数量级。</p></section>' +
-      '<section class="yadj-scope-panel"><div class="yadj-section-title"><div><p class="yadj-eyebrow">EYEPIECE VIEW</p><h3>目镜视野</h3></div><span data-adj-scope-badge></span></div><div class="yadj-scope-body"><div class="yadj-scope" data-adj-scope></div><div class="yadj-scope-caption"><p data-adj-scope-note></p><dl><div><dt>叉丝</dt><dd data-adj-reticle></dd></div><div><dt>标尺像</dt><dd data-adj-image></dd></div><div><dt>视差</dt><dd data-adj-parallax></dd></div></dl><p class="yadj-subtle">细刻度 1 mm，估读到 0.1 mm。模拟刻度沿用课程的零点约定。</p></div></div></section></div>' +
-      '<section id="' + uid + '-controls" class="yadj-control-panel" aria-labelledby="' + uid + '-title"><div data-adj-controls></div><p class="yadj-feedback" data-adj-feedback role="status" aria-live="polite"></p><div class="yadj-actions"><button type="button" class="yadj-primary" data-adj-action="next"></button><button type="button" class="yadj-secondary" data-adj-action="guide">示范本步</button></div><details class="yadj-settings"><summary>已锁定的调节与模拟参数</summary><div data-adj-locks></div><p>L = 0.800 m，D = 1.500 m，b = 70.0 mm，d = 0.600 mm，Y = 200 GPa，g = 9.79 m/s²。</p><p>ΔL = (m − 2)gL / (YS)，Δn ≈ 2DΔL / b。调焦的清晰度和视差为定性教学模拟；伸长与位移按上述参数计算。</p></details></section></div>' +
+      '<div class="yadj-layout"><div class="yadj-workspace" role="group" aria-label="目镜观察与当前调节"><section class="yadj-scope-panel"><div class="yadj-section-title"><div><p class="yadj-eyebrow">EYEPIECE VIEW</p><h3>目镜视野</h3></div><span data-adj-scope-badge></span></div><div class="yadj-scope-body"><div class="yadj-scope" data-adj-scope></div><div class="yadj-scope-caption"><p data-adj-scope-note></p><dl><div><dt>叉丝</dt><dd data-adj-reticle></dd></div><div><dt>标尺像</dt><dd data-adj-image></dd></div><div><dt>视差</dt><dd data-adj-parallax></dd></div></dl><p class="yadj-subtle">细刻度 1 mm，估读到 0.1 mm。模拟刻度沿用课程的零点约定。</p></div></div></section>' +
+      '<section id="' + uid + '-controls" class="yadj-control-panel" aria-labelledby="' + uid + '-title"><div class="yadj-control-scroll" tabindex="0" role="region" aria-label="当前步骤调节内容"><div data-adj-controls></div><details class="yadj-settings"><summary>已锁定的调节与模拟参数</summary><div data-adj-locks></div><p>L = 0.800 m，D = 1.500 m，b = 70.0 mm，d = 0.600 mm，Y = 200 GPa，g = 9.79 m/s²。</p><p>ΔL = (m − 2)gL / (YS)，Δn ≈ 2DΔL / b。调焦的清晰度和视差为定性教学模拟；伸长与位移按上述参数计算。</p></details></div><p class="yadj-feedback" data-adj-feedback role="status" aria-live="polite"></p><div class="yadj-actions"><button type="button" class="yadj-primary" data-adj-action="next"></button><button type="button" class="yadj-secondary" data-adj-action="guide">示范本步</button></div></section></div>' +
+      '<section class="yadj-model-panel" aria-label="装置调节模型"><div class="yadj-model-actions" role="group" aria-label="装置调节入口"><button type="button" data-adj-action="adjust-lever" aria-controls="' + uid + '-controls">调整光杠杆</button><button type="button" data-adj-action="move-stand" aria-controls="' + uid + '-controls">移动望远镜与支架</button></div><p class="yadj-model-feedback" data-adj-model-feedback role="status" aria-live="polite" hidden></p><div data-adj-viewer></div><p class="yadj-camera-note">三维缩放只改变观察画面的大小；镜面侧轴和支架平移可从模型上方入口调整。伸长显示放大，读数保持真实数量级。</p></section></div>' +
       '<section class="yadj-record-panel" data-adj-record-panel hidden><div class="yadj-section-title"><div><p class="yadj-eyebrow">PRACTICE RECORD</p><h3>本轮加减载记录</h3></div><span data-adj-count>0 / 16</span></div><p>独立练习记录；不会自动写入“数据处理”的实测数据。</p><div class="yadj-table-wrap"><table><caption>2–9 kg 各记录加载、减载一次；10 kg 无读数行</caption><thead><tr><th>总质量 / kg</th><th>加载 / mm</th><th>减载 / mm</th><th>平均 / mm</th></tr></thead><tbody data-adj-table></tbody></table></div><div class="yadj-complete" data-adj-complete hidden></div></section>';
     var $ = function (selector) { return host.querySelector(selector); };
     var controls = $('[data-adj-controls]'), feedback = $('[data-adj-feedback]'), scope = $('[data-adj-scope]');
+    var workspace = $('.yadj-workspace'), controlScroll = $('.yadj-control-scroll');
     var next = $('[data-adj-action="next"]'), guide = $('[data-adj-action="guide"]');
     var shortcutNotice = '';
     if (global.YoungApparatus3D && global.YoungApparatus3D.mount) {
@@ -242,7 +243,7 @@
     function render(full, focusHeading) {
       if (dead) return;
       state.maxStep = Math.max(state.maxStep, state.step);
-      if (full) stepBody();
+      if (full) { stepBody(); if (controlScroll) controlScroll.scrollTop = 0; }
       var e = evaluate(state), q = SEQUENCE[state.seqIndex];
       Array.prototype.forEach.call(host.querySelectorAll('[data-adj-step]'), function (item) {
         var index = Number(item.dataset.adjStep), active = index === state.step;
@@ -295,7 +296,11 @@
       $('[data-adj-complete]').hidden = !state.done;
       $('[data-adj-complete]').innerHTML = '<strong>一轮实验流程已完成</strong><p>2–9 kg 的加载与减载共 16 个读数。10 kg 已完成换向，调节在整个加载过程中保持锁定。理想线弹性模拟不额外加入随机误差或滞后。</p>';
       renderScope(e, 0); updateViewer();
-      if (focusHeading) { var title = $('#' + uid + '-title'); if (title && title.focus) title.focus({ preventScroll: true }); }
+      if (focusHeading) {
+        var title = $('#' + uid + '-title');
+        if (title && title.focus) title.focus({ preventScroll: true });
+        if (workspace && workspace.scrollIntoView) workspace.scrollIntoView({ block: 'start', behavior: 'auto' });
+      }
     }
     function editable(key) {
       if (!PARAMS[key]) return false;
@@ -370,8 +375,6 @@
       // These named entrances are explicit view selections. Routine edits and
       // advancing the experiment never reset the user's rotation or zoom.
       if (viewer && typeof viewer.focus === 'function') viewer.focus(target === 3 ? 'support' : 'lever');
-      var panel = $('#' + uid + '-controls');
-      if (panel && panel.scrollIntoView) panel.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
       return true;
     }
     function act(name, value) {

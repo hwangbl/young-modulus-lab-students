@@ -35,24 +35,27 @@
       <div class="yo-scope-panel">
         <div class="yo-heading"><h3>目镜视野</h3><span class="yo-scope-tag">固定叉丝 · 标尺像移动</span></div>
         <div class="yo-scope-content">
-          <svg class="yo-scope" viewBox="0 0 220 220" role="img" aria-labelledby="${id}-scope-title ${id}-scope-desc">
+          <svg class="yo-scope" viewBox="0 0 380 380" role="img" aria-labelledby="${id}-scope-title ${id}-scope-desc">
             <title id="${id}-scope-title">望远镜中的标尺像与固定叉丝</title>
             <desc id="${id}-scope-desc"></desc>
             <defs>
-              <clipPath id="${id}-clip"><circle cx="110" cy="110" r="94"/></clipPath>
-              <radialGradient id="${id}-glass"><stop offset="0" stop-color="#f7fbf5"/><stop offset="1" stop-color="#d4e2d7"/></radialGradient>
+              <clipPath id="${id}-field"><circle cx="190" cy="190" r="162"/></clipPath>
+              <radialGradient id="${id}-glass"><stop stop-color="#d4d8d4"/><stop offset=".68" stop-color="#b6bfbf"/><stop offset="1" stop-color="#555f66"/></radialGradient>
+              <radialGradient id="${id}-shade"><stop offset=".65" stop-color="#081015" stop-opacity="0"/><stop offset="1" stop-color="#081015" stop-opacity=".88"/></radialGradient>
+              <linearGradient id="${id}-ruler"><stop stop-color="#e3e6dc"/><stop offset=".5" stop-color="#f4f3e9"/><stop offset="1" stop-color="#cdd4cd"/></linearGradient>
             </defs>
-            <circle cx="110" cy="110" r="106" fill="#234451"/>
-            <circle cx="110" cy="110" r="100" fill="#0b2937"/>
-            <g clip-path="url(#${id}-clip)">
-              <circle cx="110" cy="110" r="94" fill="url(#${id}-glass)"/>
-              <rect x="76" y="0" width="94" height="220" fill="#edf0d8"/>
-              <path d="M76 0V220M170 0V220" stroke="#7f947d" stroke-width="1"/>
-              <g class="yo-ruler" fill="#263f32" font-family="Arial, sans-serif" font-size="11" font-style="normal"></g>
-              <path class="yo-crosshair" d="M16 110H204M110 16V204" fill="none" stroke="#142c36" stroke-width="1.1"/>
-              <path d="M101 110H119M110 101V119" fill="none" stroke="#142c36" stroke-width="1.6"/>
+            <circle cx="190" cy="190" r="180" fill="#131e25"/>
+            <circle cx="190" cy="190" r="168" fill="#070d12"/>
+            <g clip-path="url(#${id}-field)">
+              <circle cx="190" cy="190" r="162" fill="url(#${id}-glass)"/>
+              <path d="M67 -20h35v430H67z M285 -20h22v430h-22z" fill="#657077" opacity=".35"/>
+              <path d="M35 254h310v17H35z" fill="#ced4d3" opacity=".35"/>
+              <rect x="153" y="-30" width="74" height="440" fill="url(#${id}-ruler)"/>
+              <path d="M154 -30v440" stroke="#8d9898"/>
+              <g class="yo-ruler"></g>
+              <g class="yo-crosshair" stroke="#172123" stroke-width="1.15"><path d="M28 190H352M190 28V352"/><path d="M164 150h52M164 230h52" stroke-width=".8"/></g>
+              <circle cx="190" cy="190" r="162" fill="url(#${id}-shade)"/>
             </g>
-            <circle cx="110" cy="110" r="94" fill="none" stroke="#8aabae" stroke-width="1"/>
           </svg>
           <div class="yo-scope-data">
             <p class="yo-reading-label">标尺读数 <i>n</i></p>
@@ -95,25 +98,26 @@
       state.direction = ['加载', '减载', '换向'].includes(state.direction) ? state.direction : '加载';
     }
 
-    // Scale positions stay in millimetres; only this group moves. The crosshair never moves.
+    // Match the adjustment eyepiece: 6 px/mm, values increasing upward.
+    // Only the scale group moves; the crosshair stays at the 190 px optical center.
     function prepareScale(from, to) {
-      const low = Math.floor((Math.min(from, to) - 15) / 5) * 5;
-      const high = Math.ceil((Math.max(from, to) + 15) / 5) * 5;
+      const low = Math.floor((Math.min(from, to) - 34) / 10) * 10;
+      const high = Math.ceil((Math.max(from, to) + 34) / 10) * 10;
       if (scaleLow === low && scaleHigh === high) return;
       scaleLow = low; scaleHigh = high;
       let content = '';
       for (let value = low; value <= high; value += 1) {
-        const y = value * 8;
-        const major = value % 5 === 0;
-        content += '<path d="M77 ' + y + 'H' + (major ? 105 : 94) + '" fill="none" stroke="#526b50" stroke-width="' + (major ? 1.1 : .8) + '"/>';
-        if (major) content += '<text x="121" y="' + (y + 3.5) + '">' + value + '</text>';
+        const y = -value * 6;
+        const major = value % 10 === 0, half = value % 5 === 0;
+        content += '<path d="M157 ' + y.toFixed(2) + 'h' + (major ? 30 : half ? 23 : 15) + '" stroke="#394343" stroke-width="' + (major ? 1.3 : .8) + '"/>';
+        if (major) content += '<text x="195" y="' + (y + 4.5).toFixed(2) + '" fill="#805f57" font-size="14" font-family="Georgia,serif">' + value + '</text>';
       }
       el.ruler.innerHTML = content;
     }
 
     function paintScale(value) {
       visualReading = value;
-      el.ruler.setAttribute('transform', 'translate(0 ' + (110 - value * 8) + ')');
+      el.ruler.setAttribute('transform', 'translate(0 ' + (190 + value * 6) + ')');
     }
 
     function moveScale(target, previousReading) {
@@ -175,7 +179,7 @@
       el.delta.textContent = fixed(state.reading - state.baselineReading, 1);
       el.deltaRow.hidden = turning;
       el.scopeData.setAttribute('aria-label', turning ? '换向点，不记录读数' : '标尺读数 ' + fixed(state.reading, 1) + ' 毫米，基准读数 ' + fixed(state.baselineReading, 1) + ' 毫米');
-      el.desc.textContent = turning ? '总质量 10 千克。标尺像已移动到换向位置，固定十字叉丝保持清晰；本点不记录读数。' : '固定的水平叉丝对应 ' + fixed(state.reading, 1) + ' 毫米。增加砝码时，标尺像向上移动，读数增大；减小砝码时相反。';
+      el.desc.textContent = turning ? '总质量 10 千克。标尺像已移动到换向位置，固定十字叉丝保持清晰；本点不记录读数。' : '固定的水平叉丝对应 ' + fixed(state.reading, 1) + ' 毫米。刻度数字向上递增；增加砝码时，标尺像向下移动，叉丝对应的读数增大；减小砝码时相反。';
       if (first || movingTo !== state.reading) moveScale(state.reading, first ? state.previousReading : undefined);
     }
 
