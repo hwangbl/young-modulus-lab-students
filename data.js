@@ -754,7 +754,7 @@
       replace: function (chart) { state.plot = chart; editRevision++; save(); },
       openGeneral: function (host) {
         return global.ScientificPlot.mount(host, {
-          storageKey: 'young-lab-scientific-plot-v1', starterColumns: [0,4], manualImport: true,
+          storageKey: 'young-lab-scientific-plot-v1', starterColumns: [0,4],
           getData: function () {
             var r = lastResult;
             return { source: state.demo ? '演示数据 · 非实测' : '杨氏模量 · 本次实验记录',

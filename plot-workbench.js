@@ -3,6 +3,7 @@
   'use strict';
   const MAX_ROWS = 160, MAX_LAYERS = 48;
   const fitEngine = global.YoungPlotFit;
+  const TT=global.ScientificPlot.typography;
   const esc = v => String(v).replace(/[&<>"']/g, c => ({'&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;'}[c]));
   const finite = v => /^(?:[+-]?(?:\d+\.?\d*|\.\d+)(?:e[+-]?\d+)?)$/i.test(String(v).trim()) && Number.isFinite(Number(v));
   const fmt = (v, digits = 6) => Number.isFinite(v) ? String(Number(v.toPrecision(digits))) : '—';
@@ -12,12 +13,12 @@
   const selectField = (key, label, value, options) => ({key, label, value, options, type:'select'});
   const color = value => ({key:'color', label:'颜色', type:'color', value});
   const width = () => selectField('width', '线宽 / px', '2', ['1','1.5','2','3','4','5']);
-  const font = value => selectField('size', '字号 / px', value, ['12','14','16','18','20','22','24','28','32','36']);
+  const font = value => numberField('size','字号 / px',value);
   const line = () => selectField('dash', '线型', 'solid', [['solid','实线'],['dash','虚线'],['dot','点线']]);
   const position = (x, y) => [numberField('left','水平位置 / %',x), numberField('top','垂直位置 / %',y)];
   const axisFields = () => [numberField('min','最小值'), numberField('max','最大值'), color('#355e76'), width()];
   const tickFields = () => [numberField('step','主刻度间隔'), selectField('side','刻度方向','out',[['out','向外'],['in','向内']]), font('16'), color('#355e76')];
-  const labelFields = (label, unit) => [textField('text','轴名','',label), textField('unit','单位','',unit), font('20'), color('#224b69')];
+  const labelFields = (label, unit) => [textField('text','轴名','',label), textField('symbol','物理量符号',''), textField('unit','单位','',unit), font('20'), color('#224b69')];
   const sizes = Array.from({length:15}, (_, i) => String(i+4));
   const symbols = [['circle','○ 圆形'],['square','□ 方块'],['triangle','△ 三角形'],['triangle-down','▽ 倒三角形'],['diamond','◇ 菱形'],['cross','× 叉号']];
   const kinds = {
@@ -55,7 +56,7 @@
     if (!Array.isArray(raw.layers)) return chart;
     for (const l of raw.layers.slice(0, MAX_LAYERS)) {
       if (!l || !Object.hasOwn(kinds,l.kind) || !/^el-[1-9]\d{0,6}$/.test(l.id) || byId(chart,l.id) || (!kinds[l.kind].multi && one(chart,l.kind))) continue;
-      const result = {kind:l.kind, id:l.id};
+      const result = {kind:l.kind, id:l.id, typography:TT.restore(l.typography)};
       for (const f of kinds[l.kind].fields) {
         let v = l[f.key] == null ? f.value : limited(l[f.key]);
         if (f.type === 'color' && !/^#[0-9a-f]{6}$/i.test(v)) v = f.value;
@@ -87,7 +88,7 @@
       while(chart.layers.some(l=>l.name===base+' '+i)) i++;
       return base+' '+i;
     }
-    const l = {kind, id:'el-' + chart.next++, ...defaults(kind)};
+    const l = {kind, id:'el-' + chart.next++, typography:{}, ...defaults(kind)};
     if (kind === 'series') {
       Object.assign(l, {name:freeName('散点'), points:[], xcol:0, ycol:chart.sheet.experiment ? 3 : 1, color:palette[n % palette.length]});
       if (oldStyle && symbols.some(([key]) => key === oldStyle.symbol)) l.symbol = oldStyle.symbol;
@@ -96,6 +97,27 @@
     if (kind === 'fit') Object.assign(l, {name:freeName('拟合'), color:['#ba5a3e','#286f94','#77528b'][n%3], target:chart.layers.filter(s => is(s,'series')).at(-1)?.id || '',formula:'',initial:'',solution:null});
     if (kind === 'r2' || kind === 'equation') l.target = chart.layers.filter(s => is(s,'fit')).at(-1)?.id || '';
     return l;
+  }
+  function typographyParts(chart,l){
+    if(!l)return [];
+    if(['xTicks','yTicks'].includes(l.kind))return [['ticks','刻度数字（整轴）']];
+    if(['xLabel','yLabel'].includes(l.kind))return [['title','轴名称'],['symbol','物理量符号'],['unit','单位']];
+    if(l.kind==='legend')return [['text','全部图例文字'],...chart.layers.filter(v=>['series','fit'].includes(v.kind)).map(v=>['entry-'+v.id,v.name||kinds[v.kind].label])];
+    return ['title','note','equation','r2'].includes(l.kind)?[['text',kinds[l.kind].label]]:[];
+  }
+  function fontStyle(l,part){
+    const base={family:'Arial',size:Number(l.size)||16,color:l.color,bold:l.kind==='title',italic:part==='symbol'};
+    const fallback=part.startsWith('entry-')?TT.style(l.typography?.text,base):base;
+    return TT.style(l.typography?.[part],fallback);
+  }
+  function basicChart(c,style){
+    c.layers=[];
+    for(const kind of ['xAxis','yAxis','xTicks','yTicks','xLabel','yLabel','series']){
+      const l=makeLayer(c,kind,style);
+      if(kind==='xLabel'||kind==='yLabel'){l.text=kind==='xLabel'?'X':'Y';l.symbol='';l.unit='';}
+      if(kind==='series'){l.color='#222222';l.fill='solid';l.symbol='circle';l.size='7';l.points=available(c.sheet,l).map(r=>r.point);l.name='数据点';}
+      c.layers.push(l);
+    }c.selected=c.layers.at(-1).id;
   }
   function fitKey(l, series) { return JSON.stringify([l.target,l.formula.trim(),l.initial.trim(),series.points.map(p => [p.x,p.y])]); }
   function fitted(chart, l) {
@@ -225,7 +247,14 @@
     const px=v=>left+w*((v-x.low)/(x.high-x.low)), py=v=>bottom-h*((v-y.low)/(y.high-y.low));
     const inside=p=>p.x>=x.low && p.x<=x.high && p.y>=y.low && p.y<=y.high;
     const lineTag=(x1,y1,x2,y2,l)=>`<line x1="${coord(x1)}" y1="${coord(y1)}" x2="${coord(x2)}" y2="${coord(y2)}" stroke="${l.color}" stroke-width="${l.width||1.5}"${dashAttr(l.dash)}/>`;
-    const label=(tx,ty,value,l,extra='')=>`<text x="${coord(tx)}" y="${coord(ty)}" fill="${l.color}" font-size="${l.size}" text-anchor="middle" aria-label="${esc(value)}"${extra}>${svgText(value)}</text>`;
+    const hit=(l,part)=>' data-yp-font-owner="'+l.id+'" data-yp-font-target="'+part+'"';
+    const styledValue=(l,part,value)=>{const raw=svgText(value);return l.typography?.[part]?raw.replace(/ font-style="(?:italic|normal)"/g,''):raw;};
+    const label=(tx,ty,value,l,extra='',part='text',anchor='middle')=>'<text x="'+coord(tx)+'" y="'+coord(ty)+'" text-anchor="'+anchor+'" aria-label="'+esc(value)+'"'+TT.attrs(fontStyle(l,part))+hit(l,part)+extra+'>'+styledValue(l,part,value)+'</text>';
+    const axisLabel=(l,x,y,extra='')=>{
+      const span=(part,value)=>value?'<tspan'+TT.attrs(fontStyle(l,part))+hit(l,part)+'>'+esc(value)+'</tspan>':'';
+      const content=span('title',l.text+(l.text&&l.symbol?' ':''))+span('symbol',l.symbol||'')+span('unit',l.unit?' / '+l.unit:'');
+      return '<text x="'+coord(x)+'" y="'+coord(y)+'" text-anchor="middle" xml:space="preserve"'+hit(l,l.text?'title':l.symbol?'symbol':'unit')+extra+'>'+content+'</text>';
+    };
     const groups=[];
     const add=(l,markup) => { if (markup) groups.push(`<g data-layer="${l.kind}" data-layer-id="${l.id}">${markup}</g>`); };
     const clipped=markup=>`<g clip-path="url(#${uid}-clip)">${markup}</g>`;
@@ -239,12 +268,12 @@
       if(horizontal) add(horizontal,lineTag(left,bottom,right,bottom,horizontal));
       if(vertical) add(vertical,lineTag(left,top,left,bottom,vertical));
       const xt=one(chart,'xTicks'), yt=one(chart,'yTicks');
-      if(xt) add(xt,x.ticks.map(v=>lineTag(px(v),bottom,px(v),bottom+(xt.side==='in'?-7:7),xt)+label(px(v),bottom+26,fmt(v,10),xt)).join(''));
-      if(yt) add(yt,y.ticks.map(v=>lineTag(left,py(v),left+(yt.side==='in'?7:-7),py(v),yt)+`<text x="${left-13}" y="${coord(py(v))}" dy=".35em" text-anchor="end" fill="${yt.color}" font-size="${yt.size}">${svgText(fmt(v,10))}</text>`).join(''));
+      if(xt) add(xt,x.ticks.map(v=>lineTag(px(v),bottom,px(v),bottom+(xt.side==='in'?-7:7),xt)+label(px(v),bottom+10+fontStyle(xt,'ticks').size,fmt(v,10),xt,'','ticks')).join(''));
+      if(yt) add(yt,y.ticks.map(v=>lineTag(left,py(v),left+(yt.side==='in'?7:-7),py(v),yt)+label(left-13,py(v),fmt(v,10),yt,' dy=".35em"','ticks','end')).join(''));
       const xl=one(chart,'xLabel'), yl=one(chart,'yLabel');
-      const axisText=l=>[l.text,l.unit].filter(Boolean).join(' / ');
-      if(xl && axisText(xl)) add(xl,label((left+right)/2,558,axisText(xl),xl));
-      if(yl && axisText(yl)) add(yl,label(0,0,axisText(yl),yl,` transform="translate(30 ${(top+bottom)/2}) rotate(-90)"`));
+      const axisText=l=>[l.text,l.symbol,l.unit].filter(Boolean).join(' ');
+      if(xl && axisText(xl)) add(xl,axisLabel(xl,(left+right)/2,558));
+      if(yl && axisText(yl)) add(yl,axisLabel(yl,0,0,` transform="translate(30 ${(top+bottom)/2}) rotate(-90)"`));
       for(const l of chart.layers.filter(l=>is(l,'fit'))) {
         const f=reports.get(l.id); if(!f) continue;
         const dataX=f.series.points.map(p=>p.x);
@@ -271,7 +300,7 @@
       if(legend) {
         const entries=chart.layers.filter(l=>is(l,'series') && l.points.length || is(l,'fit') && reports.has(l.id));
         if(entries.length) {
-          const fs=Number(legend.size), rowH=fs*1.55, maxRows=Math.max(1,Math.floor((h-36)/rowH)), columns=Math.ceil(entries.length/maxRows);
+          const fs=Math.max(...entries.map(v=>fontStyle(legend,'entry-'+v.id).size)), rowH=fs*1.55, maxRows=Math.max(1,Math.floor((h-36)/rowH)), columns=Math.ceil(entries.length/maxRows);
           const charWidth=s=>Array.from(s).reduce((v,c)=>v+(/[^\x00-\xff]/.test(c)?1:0.6),0);
           const colW=Math.min((w-32)/columns,Math.max(105,Math.max(...entries.map(l=>charWidth(l.name || kinds[l.kind].label)))*fs+55)), height=Math.min(maxRows,entries.length)*rowH+14;
           const ox=legend.corner.endsWith('l')?left+13:right-colW*columns-13, oy=legend.corner.startsWith('t')?top+13:bottom-height-13;
@@ -280,8 +309,8 @@
             const lx=ox+Math.floor(i/maxRows)*colW, ly=oy+7+(i%maxRows+0.5)*rowH;
             body+=is(l,'series')?marker(l,lx+18,ly):lineTag(lx+8,ly,lx+29,ly,l);
             let name=l.name||kinds[l.kind].label;
-            if(charWidth(name)*fs>colW-39) { while(name.length && charWidth(name+'…')*fs>colW-39) name=name.slice(0,-1); name+='…'; }
-            body+=`<text x="${lx+35}" y="${ly}" dy=".35em" font-size="${fs}" fill="${legend.color}">${svgText(name)}</text>`;
+            const entryPart='entry-'+l.id,entrySize=fontStyle(legend,entryPart).size;if(charWidth(name)*entrySize>colW-39) { while(name.length && charWidth(name+'…')*entrySize>colW-39) name=name.slice(0,-1); name+='…'; }
+            body+=label(lx+35,ly,name,legend,' dy=".35em"',entryPart,'start');
           });
           add(legend,body);
         }
@@ -291,7 +320,7 @@
       const value=l.kind==='equation'?reports.get(l.target)?.equation:l.kind==='r2'? (reports.has(l.target)?'R² = '+reports.get(l.target).r2Text:'') : l.text;
       if(!value) continue;
       if(![l.left,l.top].every(v=>finite(v) && Number(v)>=0 && Number(v)<=100)) { errors.push(kinds[l.kind].label+'的位置须在 0 至 100% 之间。'); continue; }
-      add(l,label(9.6*Number(l.left),6.4*Number(l.top),value,l,is(l,'title')?' font-weight="700"':''));
+      add(l,label(9.6*Number(l.left),6.4*Number(l.top),value,l));
     }
     const title = one(chart,'title')?.text || '学生制图';
     const demo=points.some(p=>p.demo);
@@ -308,18 +337,18 @@
   }
   function mount(host, api, uid) {
     host.classList.add('yp','ym-no-typeset');
-    host.innerHTML=`<div class="yp-head"><div><div class="yd-kicker">实验制图</div><h3>制图工作台</h3></div>${button('expand','展开工作区')}</div>
-      <p class="yp-intro">先备好数据，按自己的作图顺序添加元素。选择已添加的元素即可修改。</p>
+    host.innerHTML=`<style>${TT.css+'.yp-paper [data-yp-font-target]{cursor:text}'}</style><div class="yp-head"><div><div class="yd-kicker">实验制图</div><h3>制图工作台</h3></div>${button('expand','展开工作区')}</div>
+      <p class="yp-intro">导入数据后可从 X、Y 基础散点图开始。点击图中的文字可修改字体，其他图形元素可自由添加和调整。</p>
       <div class="yp-home"><div class="yp-panels"><div class="yp-modes" role="group" aria-label="制图方式"><button type="button" data-paction="guided" aria-pressed="true">分步制图</button><button type="button" data-paction="general" aria-pressed="false" title="误差棒、项目文件与已有图稿">通用制图与项目</button></div><div class="yp-body">
         <section class="yp-sheet-area" aria-label="制图数据"><div class="yp-section-head"><h4>工作表</h4><span data-sheet-status></span></div>
-          <div class="yp-actions">${button('load-records','导入实验记录')}${button('load-file','导入坐标文件')}<input type="file" data-plot-file accept=".csv,.tsv,.txt,text/csv" hidden></div>
+          <div class="yp-actions">${button('load-records','导入实验记录')}${button('load-file','导入坐标文件')}${button('basic','生成基础图')}<input type="file" data-plot-file accept=".csv,.tsv,.txt,text/csv" hidden></div>
           <p class="yp-help">可一键取用上方读数，或导入以逗号、制表符分隔的数值列。</p>
           <details class="yp-sheet-details"><summary>查看与编辑数据</summary><div data-sheet-table></div><div class="yp-actions">${button('add-row','添加空白行')}</div></details>
         </section>
         <section class="yp-chart-area" aria-label="制图画布"><div class="yp-section-head"><h4>画布</h4><span data-canvas-status></span></div>
           <div class="yp-add"><label>图形元素<select data-kind></select></label>${button('add','添加元素',true)}</div>
           <div class="yp-chips" role="group" aria-label="选择已添加的元素"></div>
-          <div class="yp-paper"><div data-plot-preview></div><div class="yp-empty" data-empty><b>空白画布</b><span>从上方选一个元素开始作图</span></div></div>
+          <div data-yp-fontbar></div><div class="yp-paper"><div data-plot-preview></div><div class="yp-empty" data-empty><b>空白画布</b><span>从上方选一个元素开始作图</span></div></div>
           <p class="yp-warning" data-plot-warning aria-live="polite" hidden></p>
           <div class="yp-export">${button('svg','导出 SVG')}${button('png','导出高清 PNG')}</div>
         </section>
@@ -329,7 +358,7 @@
     const $=s=>host.querySelector(s), sheetTable=$('[data-sheet-table]'), editor=$('[data-editor]'), preview=$('[data-plot-preview]');
     const panels=$('.yp-panels'), body=$('.yp-body'), general=$('[data-general-panel]'), dialog=$('.yp-dialog'), picker=$('[data-kind]');
     const chart=()=>api.getChart(), active=()=>byId(chart(),chart().selected);
-    let current=null, picking=false, held=null, editingPoint=null, previous=null, ticket=0, destroyed=false, generalController=null;
+    let current=null, picking=false, held=null, editingPoint=null, previous=null, ticket=0, destroyed=false, generalController=null,fontSelection=null;
     const message=(s='')=>{ $('[data-message]').textContent=s; };
     function persist() {
       const c=chart();
@@ -394,12 +423,18 @@
         <details><summary>函数与参数初值</summary><p class="yp-help">支持四则运算、幂、括号、exp、ln、log（常用对数）、sqrt、abs、sin 和 cos。可用 a、b、c、d、k、m、p 及数字后缀，最多同时拟合 4 个参数。</p><label>非线性拟合初值（可选）<input data-prop="initial" value="${esc(l.initial)}" placeholder="a=1, b=0.1" maxlength="100"></label></details>
         <div class="yp-actions">${button('fit','执行拟合',true)}</div><div class="yp-fit-result" data-fit-status aria-live="polite"></div></div>`;
     }
+    function renderFontbar(){
+      const l=active(),parts=typographyParts(chart(),l),bar=$('[data-yp-fontbar]');
+      if(!parts.length){bar.innerHTML='<p class="plot-font-hint">点击图中的文字、刻度或图例即可设置字体。</p>';fontSelection=null;return;}
+      if(!fontSelection||fontSelection.id!==l.id||!parts.some(([v])=>v===fontSelection.part))fontSelection={id:l.id,part:parts[0][0]};
+      bar.innerHTML=TT.controls(fontStyle(l,fontSelection.part),parts,fontSelection.part,'yp',uid+'-fonts',kinds[l.kind].label);
+    }
     function renderEditor() {
-      const l=active(); $('[data-inspector]').hidden=!l;
+      const l=active(); $('[data-inspector]').hidden=!l;renderFontbar();
       $('.yp-paper').classList.toggle('yp-picking',!!l && is(l,'series') && picking);
       if(!l) { editor.innerHTML=''; return; }
       $('[data-editor-heading]').textContent='编辑'+kinds[l.kind].label;
-      const fields=`<div class="yp-fields">${kinds[l.kind].fields.map(f=>field(f,l)).join('')}</div>`;
+      const fields=`<div class="yp-fields">${kinds[l.kind].fields.filter(f=>!(typographyParts(chart(),l).length&&['size','color'].includes(f.key))).map(f=>field(f,l)).join('')}</div>`;
       let content='';
       if(is(l,'series')) content=seriesEditor(l);
       if(is(l,'fit')) content=fitEditor(l);
@@ -410,7 +445,7 @@
     function paint() {
       const c=chart(),l=active(), raw=api.getResult();
       current=scene(c,raw,api.physicalDisplay,uid,picking?held:null);
-      preview.innerHTML=current.svg;
+      preview.innerHTML=current.svg;if(fontSelection&&preview.querySelectorAll)preview.querySelectorAll('[data-yp-font-owner="'+fontSelection.id+'"][data-yp-font-target="'+fontSelection.part+'"]').forEach(n=>n.classList.add('plot-font-active'));
       $('[data-canvas-status]').textContent=c.layers.length+' 个元素 · '+current.pointCount+' 个点';
       const empty=$('[data-empty]'); empty.hidden=current.painted || !!current.errors.length;
       empty.querySelector('b').textContent=c.layers.length?'等待绘制':'空白画布';
@@ -428,15 +463,16 @@
     }
     function rebuild() { renderSheet(); renderPicker(); chips(); renderEditor(); paint(); }
     function changeStructure() { persist(); renderPicker(); chips(); renderEditor(); paint(); }
-    function select(id) { chart().selected=id; picking=false; editingPoint=null; message(); changeStructure(); }
+    function select(id,part) { chart().selected=id; fontSelection=part?{id,part}:null;picking=false; editingPoint=null; message(); changeStructure(); }
     function setSheet(sheet) {
       const c=chart(); c.sheet=sheet;
+      if(!c.layers.length)basicChart(c,api.legacyStyle());
       for(const l of c.layers.filter(s=>is(s,'series'))) {
         l.xcol=Math.min(l.xcol,sheet.columns.length-1);
         l.ycol=sheet.experiment ? 3 : Math.min(l.ycol,sheet.columns.length-1);
       }
-      persist(); renderSheet(); renderEditor(); paint(); $('.yp-sheet-details').open=true;
-      message('工作表已载入。选择散点元素可将所选数据列画到图中。');
+      persist(); rebuild(); $('.yp-sheet-details').open=true;
+      message('工作表已载入。首次导入生成 X/Y 基础图；已有图稿保持原图层。也可点击“生成基础图”重新开始。');
     }
     function addPoint(l,p) {
       if(l.points.length>=MAX_ROWS) throw Error('每组最多可绘制 '+MAX_ROWS+' 个点。');
@@ -462,6 +498,11 @@
     }
     function change(event) {
       const t=event.target, c=chart(), l=active();
+      if(t.dataset.ypFontPart!==undefined){if(event.type!=='change'||!l)return;const part=t.value;if(typographyParts(c,l).some(([v])=>v===part)){fontSelection={id:l.id,part};renderFontbar();paint();}return;}
+      if(t.dataset.ypFontKey!==undefined){if(event.type!=='change'||!l||!fontSelection||fontSelection.id!==l.id)return;const key=t.dataset.ypFontKey,part=fontSelection.part,value=t.type==='checkbox'?t.checked:key==='size'?Number(t.value):t.value;if(key==='size'&&(!Number.isFinite(value)||value<6||value>96)){message('字号须为 6–96 px。');renderFontbar();return;}if(key==='family'&&(!String(value).trim()||String(value).trim().length>80||!/^[\p{L}\p{N} _.-]+$/u.test(String(value).trim()))){message('请输入有效字体名称。');renderFontbar();return;}if(!Object.hasOwn(fontStyle(l,part),key))return;
+        if(l.kind==='legend'&&part==='text'){const old=TT.style({...fontStyle(l,part),[key]:value});l.typography={...(l.typography||{}),text:old};for(const k of Object.keys(l.typography))if(k.startsWith('entry-'))l.typography[k]=TT.style({...l.typography[k],[key]:value});}else l.typography={...(l.typography||{}),[part]:TT.style({...fontStyle(l,part),[key]:value})};
+        persist();renderFontbar();paint();message('已更新选中文字的字体。');return;
+      }
       if(t.dataset.cell!==undefined) {
         if(event.type!=='input') return;
         ticket++;
@@ -511,7 +552,8 @@
         if(!t) {
           if(event.target.closest('.yp-paper')) {
             const drawn=event.target.closest('[data-layer-id]');
-            if(picking) picked(event);
+            const text=event.target.closest('[data-yp-font-target]');if(picking) picked(event);
+            else if(text)select(text.dataset.ypFontOwner,text.dataset.ypFontTarget);
             else if(drawn) select(drawn.dataset.layerId);
           }
           return;
@@ -529,6 +571,7 @@
         if(a==='guided' || a==='general') { if(a==='general') open(); mode(a==='general'); return; }
         if(a==='expand') { open(); return; }
         if(a==='collapse') { collapse(); return; }
+        if(a==='basic'){if(c.layers.length&&!global.confirm('重新生成基础图？现有图形将被替换，可撤销移除操作不可用于此项。'))return;basicChart(c,api.legacyStyle());select(c.selected);message('已生成仅含 X/Y 坐标轴与散点的基础图。');return;}
         if(a==='load-records') { ticket++; setSheet(api.records()); return; }
         if(a==='load-file') { fileInput.click(); return; }
         if(a==='add-row') {
@@ -583,5 +626,5 @@
     rebuild();
     return {open,sync:()=>{ticket++; picking=false;editingPoint=null;previous=null;message();rebuild();},destroy:()=>{destroyed=true;ticket++;if(generalController) generalController.destroy();if(dialog.open) dialog.close();}};
   }
-  global.YoungPlot = {normalize, recordsSheet, mount, scene, describe, fitted, measurementFit};
+  global.YoungPlot = {normalize, recordsSheet, mount, scene, describe, fitted, measurementFit,basicChart,typographyParts,fontStyle};
 })(window);
