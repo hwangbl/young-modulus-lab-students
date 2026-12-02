@@ -2,7 +2,7 @@
   'use strict';
   var DEFAULT={yaw:-.78,pitch:.24,zoom:1},shared=null;
   function sharedModel(){if(!shared&&global.YoungApparatusModel)shared=global.YoungApparatusModel.build({mass:2,extension:0});return shared;}
-  function leverPoint(p,g){var base=sharedModel(),origin=base.layout.pivot,z=(p[2]-origin[2])*10; if(z<-.26)z=-.26+(z+.26)*(g.rearRadius-.26)/.44;var y=(p[1]-origin[1])*10;return[p[0]*10,1+Math.cos(g.alpha)*y+Math.sin(g.alpha)*z,-Math.sin(g.alpha)*y+Math.cos(g.alpha)*z];}
+  function leverPoint(p,g){var base=sharedModel(),origin=base.layout.pivot,z=(p[2]-origin[2])*10; if(z<=-.59)z+=.70-g.rearRadius;else if(z<-.26)z=-.26+(z+.26)*(g.rearRadius-.37)/.33;var y=(p[1]-origin[1])*10;return[p[0]*10,1+Math.cos(g.alpha)*y+Math.sin(g.alpha)*z,-Math.sin(g.alpha)*y+Math.cos(g.alpha)*z];}
   function clamp(n,a,b){return Math.max(a,Math.min(b,n));}
   function finite(n,f){n=Number(n);return Number.isFinite(n)?n:f;}
   function subtract(a,b){return a.map(function(v,i){return v-b[i];});}
