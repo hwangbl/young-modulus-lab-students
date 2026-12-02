@@ -4,13 +4,14 @@
   // Parts retain their photo-guided dimensions in local coordinates. The compact
   // presentation shortens empty support lengths and translates whole assemblies;
   // the independent teaching parameters still determine extension and readings.
-  var VERSION = 'photo-apparatus-20261202-v6';
+  var VERSION = 'photo-apparatus-20261202-v7';
   var PI = Math.PI;
   var TEACHING = {wireLengthM:.8,rulerDistanceM:1.5,leverArmM:.07,wireDiameterM:.0006,youngModulusPa:200e9,gravity:9.79,preloadKg:2};
   var PRESENTATION = {kind:'compact-display',opticalHeightShift:-.280,upperFrameShift:-.240,scopeShiftZ:-.600,loadingLift:.120,tableTopY:.470,frameTopY:1.500,wireDisplayLength:.560,physicsIsIndependent:true};
   var materials = {
     chrome: { color: '#b8c1c5', metalness: .95, roughness: .16 },
     silver: { color: '#b8bdbe', metalness: .72, roughness: .42 },
+    satin: { color: '#bfc2be', metalness: .82, roughness: .34 },
     black: { color: '#252b2d', metalness: .20, roughness: .52 },
     cast: { color: '#838d8d', metalness: .46, roughness: .63 },
     glass: { color: '#c4d0d1', metalness: .94, roughness: .10 },
@@ -331,6 +332,26 @@
     }
   }
 
+  // Real chamfered outline rather than stacked rectangular blocks.
+  function chamferTray(g,x0,x1,z0,z1,y0,y1,r,material,part){
+    var q=[[x0+r,y0,z0],[x0,y0,z0+r],[x0,y0,z1-r],[x0+r,y0,z1],[x1-r,y0,z1],[x1,y0,z1-r],[x1,y0,z0+r],[x1-r,y0,z0]];
+    g.prism(q,[0,y1-y0,0],material,part);
+  }
+  // Machined axial ribs: a true corrugated surface with bevelled ends, not
+  // dark strokes on a featureless cylinder. Convex face patches stay portable.
+  function ribbedSleeve(g,a,b,r,n,material,part){
+    var axis=unit(sub(b,a)),u=unit(cross(axis,Math.abs(axis[1])<.85?[0,1,0]:[1,0,0])),v=cross(axis,u);
+    var d=length(sub(b,a)),bevel=Math.min(.0009,d*.17),inner=r-.00065,N=n*4;
+    function p(t,rr,k){var ang=2*PI*k/N;return add(add(a,mul(axis,t)),add(mul(u,rr*Math.cos(ang)),mul(v,rr*Math.sin(ang))));}
+    function radius(k){return k%4===1||k%4===2?r:inner;}
+    for(var i=0;i<N;i++){var j=(i+1)%N,ri=radius(i),rj=radius(j);
+      g.face([p(bevel,ri,i),p(bevel,rj,j),p(d-bevel,rj,j),p(d-bevel,ri,i)],material,part);
+      g.face([p(0,inner,i),p(0,inner,j),p(bevel,rj,j),p(bevel,ri,i)],material,part);
+      g.face([p(d-bevel,ri,i),p(d-bevel,rj,j),p(d,inner,j),p(d,inner,i)],material,part);
+    }
+    g.disc(a,mul(axis,-1),inner,material,part,64);
+    g.disc(b,axis,inner,material,part,64);
+  }
   function makeTableAndStand(g,L) {
     g.tag('table_top');
     g.box(-.36,.715,1.30,.70,.035,.69,'table','table');
@@ -351,17 +372,26 @@
     g.cylinder([MAST.x,.772,MAST.z],[MAST.x,.802,MAST.z],.026,'cast','telescope',28);
     g.cylinder([MAST.x,MAST.bottomY,MAST.z],[MAST.x,MAST.topY,MAST.z],MAST.radius,'chrome','telescope',28);
     g.cylinder([MAST.x,MAST.topY,MAST.z],[MAST.x,MAST.topY+.016,MAST.z],.0131,'black','telescope',24);
-    g.tag('telescope_carrier');g.cylinder([MAST.x,1.037,MAST.z],[MAST.x,1.080,MAST.z],.0205,'cast','telescope',24);
-    g.box(MAST.x,1.051,1.614,.072,.014,.085,'cast','telescope');
-    // The tray reaches the front hinge; a short tray left that support floating.
-    g.box(-.030,1.068,1.578,.064,.009,.125,'cast','telescope');
+    g.tag('telescope_carrier');
+    // Cylindrical split collar and integral short cantilever, rather than two
+    // oversized slabs. A single shallow chamfered cradle carries the tube.
+    g.ring([MAST.x,1.039,MAST.z],[MAST.x,1.080,MAST.z],.0235,.0122,'cast','telescope',64);
+    g.ring([MAST.x,1.0765,MAST.z],[MAST.x,1.0805,MAST.z],.024,.0122,'silver','telescope',48);
+    chamferTray(g,-.051,.021,1.620,1.680,1.058,1.071,.010,'cast','telescope');
+    chamferTray(g,-.031,.031,1.578,1.705,1.071,1.077,.0035,'satin','telescope');
+    g.ring([MAST.x,1.053,1.6264],[MAST.x,1.053,1.6248],.0105,.0075,'cast','telescope',40);
+    g.disc([MAST.x,1.053,1.6262],[0,0,-1],.0075,'black','telescope',40);
+    [-.022,.022].forEach(function(xx){g.disc([xx,1.0771,1.694],[0,1,0],.0024,'chrome','telescope',16);g.line([xx-.0015,1.0772,1.694],[xx+.0015,1.0772,1.694],'#555b5b',.6,'telescope');});
     g.cylinder([-.059,1.056,1.65],[-.073,1.056,1.65],.0045,'chrome','telescope',12);
     g.knurl([-.069,1.056,1.65],[-.080,1.056,1.65],.013,'black','telescope',20);
     // A U-shaped fork joins the tray to the two side pivots. Its arms remain
     // outside the 23 mm barrel radius throughout the allowed pitch adjustment.
     g.tag('telescope_fork');
-    g.box(-.028,1.077,1.584,.056,.005,.012,'silver','telescope');
-    [-.028,.024].forEach(function(x){g.box(x,1.082,1.584,.004,.029,.012,'silver','telescope');});
+    chamferTray(g,-.028,.028,1.584,1.596,1.077,1.081,.0015,'satin','telescope');
+    [-.028,.024].forEach(function(x){
+      // Rounded cheeks with sloping shoulders and a circular axle boss.
+      g.prism([[x,1.081,1.584],[x,1.081,1.596],[x,1.101,1.598],[x,1.111,1.596],[x,1.114,1.590],[x,1.111,1.584],[x,1.101,1.582]],[.004,0,0],'satin','telescope');
+    });
     // The leaf is fixed to the tray at one end; its other end follows the tube.
     // Its upper edge touches the underside without entering the cylinder.
     var pitch=L.adjustment.telescopePitch*PI/180;
@@ -381,32 +411,47 @@
   function makeTelescope(g) {
     var y=OBJECTIVE[1];
     g.tag('telescope_barrel');
-    g.cylinder([0,y,1.518],[0,y,1.55],.032,'silver','telescope',32);
-    g.cylinder([0,y,1.55],[0,y,1.58],.032,'silver','telescope',32,null,.023);
-    g.cylinder([0,y,1.58],[0,y,1.718],.023,'silver','telescope',32);
-    g.ring([0,y,1.513],[0,y,1.522],.0324,.0277,'silver','telescope',32);
-    g.ring([0,y,1.5115],[0,y,1.514],.0278,.0258,'black','telescope',32);
-    g.disc(OBJECTIVE,[0,0,-1],.0258,'lens','telescope',48,{edges:false});
+    // Machined front bezel, narrow shoulder seam, curved bell shoulder and
+    // satin cast tube. The optical reference plane itself is unchanged.
+    g.cylinder([0,y,1.522],[0,y,1.546],.032,'satin','telescope',64);
+    var shoulder=[[1.546,.032],[1.551,.0318],[1.558,.0305],[1.566,.0275],[1.574,.0245],[1.58,.023]];
+    for(var sh=0;sh<shoulder.length-1;sh++){var aa=shoulder[sh],bb=shoulder[sh+1];g.cylinder([0,y,aa[0]],[0,y,bb[0]],aa[1],'satin','telescope',64,null,bb[1]);}
+    g.cylinder([0,y,1.58],[0,y,1.718],.023,'satin','telescope',64);
+    g.ring([0,y,1.514],[0,y,1.5218],.0324,.0277,'chrome','telescope',64);
+    g.ring([0,y,1.5218],[0,y,1.523],.0322,.0277,'darkSteel','telescope',64);
+    g.ring([0,y,1.5115],[0,y,1.514],.0319,.0278,'chrome','telescope',64);
+    g.ring([0,y,1.5117],[0,y,1.514],.0278,.0258,'black','telescope',64);
+    g.disc(OBJECTIVE,[0,0,-1],.0258,'lens','telescope',64,{edges:false});
+    g.ring([0,y,1.5448],[0,y,1.5456],.03206,.0317,'darkSteel','telescope',64);
     g.line([-.015,y+.011,1.5119],[.010,y+.018,1.5119],'rgba(148,179,179,.65)',.8,'telescope');
     // Machined concentric threads visible on the objective bezel.
     for(var ri=0;ri<4;ri++){var rr=.0285+ri*.00095;for(var ti=0;ti<64;ti++){var ta=2*PI*ti/64,tb=2*PI*(ti+1)/64;g.line([rr*Math.cos(ta),y+rr*Math.sin(ta),1.5129],[rr*Math.cos(tb),y+rr*Math.sin(tb),1.5129],ri%2?'#a0a5a6':'#737a7d',.43,'telescope');}}
-    g.cylinder([0,y,1.717],[0,y,1.733],.0224,'silver','telescope',28);
-    g.tag('telescope_ocular');g.cylinder([0,y,1.732],[0,y,1.746],.0183,'black','telescope',28);
-    g.cylinder([0,y,1.745],[0,y,1.777],.016,'black','telescope',28);
-    g.knurl([0,y,1.764],[0,y,1.782],.0172,'black','telescope',36);
-    g.ring([0,y,1.780],[0,y,1.790],.0165,.0105,'black','telescope',32);
-    g.disc([0,y,1.789],[0,0,1],.0105,'lens','telescope',32);
+    g.cylinder([0,y,1.718],[0,y,1.726],.023,'satin','telescope',64,null,.0216);
+    g.cylinder([0,y,1.726],[0,y,1.733],.0216,'chrome','telescope',64);
+    g.tag('telescope_ocular');
+    g.cylinder([0,y,1.732],[0,y,1.743],.0183,'black','telescope',48);
+    g.cylinder([0,y,1.743],[0,y,1.761],.017,'black','telescope',48,null,.0158);
+    ribbedSleeve(g,[0,y,1.761],[0,y,1.781],.0172,48,'black','telescope');
+    g.ring([0,y,1.781],[0,y,1.790],.0164,.0105,'black','telescope',64);
+    g.ring([0,y,1.787],[0,y,1.7888],.0109,.0105,'darkSteel','telescope',64);
+    g.disc([0,y,1.789],[0,0,1],.0105,'lens','telescope',48);
     [{z:1.646,r:.017},{z:1.59,r:.010}].forEach(function(wheel){
       // The large focusing wheel is on the outside only. A duplicated wheel
       // on the column side would intersect the chrome mast in this instrument.
       g.tag(wheel.r>.012?'telescope_focus_wheel':'telescope_barrel');
       (wheel.r>.012?[1]:[-1,1]).forEach(function(side){
-        var a=[side*.0235,y,wheel.z],b=[side*.0315,y,wheel.z],screw=[side*.032,y,wheel.z];
-        g.cylinder([side*.020,y,wheel.z],a,.0046,'chrome','telescope',12);
-        g.knurl(a,b,wheel.r,'silver','telescope',wheel.r>.012?32:24);
-        g.disc(screw,[side,0,0],.0031,'black','telescope',12);
-        g.line([screw[0]+side*.0001,y-.0018,wheel.z-.001],[screw[0]+side*.0001,y+.0018,wheel.z+.001],'#abb3b5',.65,'telescope');
-        if(wheel.r>.012)g.disc([screw[0]+side*.00012,y+.006,wheel.z+.006],[side,0,0],.0021,'black','telescope',12);
+        var a=[side*.024,y,wheel.z],b=[side*.032,y,wheel.z],screw=[side*.0334,y,wheel.z];
+        g.cylinder([side*.020,y,wheel.z],a,.0055,'chrome','telescope',32);
+        // Small pivot knobs sit outside the fork cheeks; main focus wheel
+        // has a recessed centre and a proper fine ribbed rim.
+        var outer=wheel.r>.012?wheel.r:.0095;
+        ribbedSleeve(g,a,b,outer,wheel.r>.012?52:36,'chrome','telescope');
+        g.ring(b,[side*.033,y,wheel.z],outer-.00065,outer-.0020,'chrome','telescope',64);
+        g.disc([side*.0322,y,wheel.z],[side,0,0],outer-.0020,'satin','telescope',64);
+        g.ring([side*.0323,y,wheel.z],[side*.033,y,wheel.z],.0044,.0028,'darkSteel','telescope',32);
+        g.disc(screw,[side,0,0],.0028,'silver','telescope',24);
+        g.line([screw[0]+side*.0001,y-.0018,wheel.z-.001],[screw[0]+side*.0001,y+.0018,wheel.z+.001],'#353b3c',.85,'telescope');
+        if(wheel.r>.012){g.ring([side*.0324,y+.006,wheel.z+.006],[side*.0329,y+.006,wheel.z+.006],.0025,.0017,'darkSteel','telescope',24);g.disc([side*.0325,y+.006,wheel.z+.006],[side,0,0],.0017,'black','telescope',24);}
       });
     });
     // Rear L sight and pointed front sight are different pieces. Both apertures
@@ -426,7 +471,7 @@
       }
       [z-.009,z-.005].forEach(function(zz){g.disc([0,base+.0021,zz],[0,1,0],.0015,'chrome','telescope',10);});
     });
-    [1.608,1.690].forEach(function(z){g.disc([0,y+.0232,z],[0,1,0],.0022,'chrome','telescope',12);g.line([-.0014,y+.0233,z],[.0014,y+.0233,z],'#5f6768',.55,'telescope');});
+    [1.608,1.690].forEach(function(z){g.disc([0,y+.02308,z],[0,1,0],.0027,'darkSteel','telescope',24);g.disc([0,y+.02326,z],[0,1,0],.0021,'chrome','telescope',24);g.line([-.00145,y+.02337,z-.0003],[.00145,y+.02337,z+.0003],'#444949',.72,'telescope');});
   }
 
   function makeRuler(g) {
@@ -441,8 +486,11 @@
       var y=mid+i*.001,major=i%10===0,medium=i%5===0,len=major?.0082:medium?.0055:.0037,col=i<0?'#8a4843':'#42484a';
       g.line([r.xMin+.0008,y,z],[r.xMin+len,y,z],col,major?.78:.42,'ruler');g.line([r.xMax-len,y,z],[r.xMax-.0008,y,z],col,major?.78:.42,'ruler');
       if(major){var label=String(Math.abs(i/10)),h=.0068,spacing=.0052;
-        for(var j=0;j<label.length;j++){var points=glyph[label[j]],cx=r.xCenter+(label.length-1)*spacing/2-j*spacing;
-          for(var k=0;k<points.length-1;k++){var a=points[k],b=points[k+1];g.line([cx-(a[0]-.325)*h,y+(a[1]-.5)*h,z-.00002],[cx-(b[0]-.325)*h,y+(b[1]-.5)*h,z-.00002],col,.78,'ruler');}}
+        for(var j=0;j<label.length;j++){var points=glyph[label[j]],cx=r.xCenter-(label.length-1)*spacing/2+j*spacing;
+          // The engraved face is viewed from -z: camera right is -world x.
+          // Positive world-x glyph strokes and ascending world-x digit order
+          // therefore render as the complete horizontally mirrored label.
+          for(var k=0;k<points.length-1;k++){var a=points[k],b=points[k+1];g.line([cx+(a[0]-.325)*h,y+(a[1]-.5)*h,z-.00002],[cx+(b[0]-.325)*h,y+(b[1]-.5)*h,z-.00002],col,.78,'ruler');}}
       }
     }
     // Compact vertical side bracket fixed to the telescope's carriage. The
