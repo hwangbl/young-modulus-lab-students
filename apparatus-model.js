@@ -4,7 +4,7 @@
   // Parts retain their photo-guided dimensions in local coordinates. The compact
   // presentation shortens empty support lengths and translates whole assemblies;
   // the independent teaching parameters still determine extension and readings.
-  var VERSION = 'compact-apparatus-20261201-v5';
+  var VERSION = 'photo-apparatus-20261202-v6';
   var PI = Math.PI;
   var TEACHING = {wireLengthM:.8,rulerDistanceM:1.5,leverArmM:.07,wireDiameterM:.0006,youngModulusPa:200e9,gravity:9.79,preloadKg:2};
   var PRESENTATION = {kind:'compact-display',opticalHeightShift:-.280,upperFrameShift:-.240,scopeShiftZ:-.600,loadingLift:.120,tableTopY:.470,frameTopY:1.500,wireDisplayLength:.560,physicsIsIndependent:true};
@@ -17,6 +17,8 @@
     lens: { color: '#14262b', metalness: .70, roughness: .12 },
     wire: { color: '#899393', metalness: .92, roughness: .18 },
     weight: { color: '#34393b', metalness: .50, roughness: .51 },
+    darkSteel: { color: '#54504a', metalness: .75, roughness: .48 },
+    groove: { color: '#626766', metalness: .45, roughness: .66 },
     table: { color: '#e3e4e2', metalness: .02, roughness: .78 }
   };
   var PLATFORM = { bottomY: 1.045, topY: 1.055, xMin: -.156, xMax: .156, zMin: -.079, zMax: .041,
@@ -175,7 +177,33 @@
     return { faces: faces, tag:function(value){subpart=value;}, face: face, box: box, cylinder: cylinder, ring: ring, line: line, disc: disc, knurl: knurl, prism: polygonPrism, capsuleY: capsuleY };
   }
 
+  // Mechanically modelled hardware; all optical reference planes and teaching
+  // dimensions remain unchanged. The supplied close-ups determine proportions,
+  // not calibrated dimensions or material composition.
+  function starKnob(g,a,b,r,material,part){
+    var n=40,sign=b[0]>a[0]?1:-1,aa=[],bb=[];
+    for(var i=0;i<n;i++){var t=2*PI*i/n,rr=r*(.88+.12*Math.cos(5*t));aa.push([a[0],a[1]+rr*Math.cos(t),a[2]+rr*Math.sin(t)]);bb.push([b[0],b[1]+rr*Math.cos(t),b[2]+rr*Math.sin(t)]);}
+    for(i=0;i<n;i++){var j=(i+1)%n;var side=[aa[i],aa[j],bb[j],bb[i]],capA=[a,aa[j],aa[i]],capB=[b,bb[i],bb[j]];if(sign<0){side.reverse();capA.reverse();capB.reverse();}g.face(side,material,part);g.face(capA,material,part);g.face(capB,material,part);}
+  }
+  function diamondSleeve(g,a,b,r,material,part){
+    g.cylinder(a,b,r,material,part,48);
+    var axis=unit(sub(b,a)),u=unit(cross(axis,[0,0,1])),v=cross(axis,u),n=30;
+    for(var i=0;i<n;i++){var t=2*PI*i/n;[-1,1].forEach(function(dir){var p=[];for(var k=0;k<=5;k++){var q=k/5,ang=t+dir*q*PI/3;p.push(add(add(a,mul(sub(b,a),q)),add(mul(u,r*1.002*Math.cos(ang)),mul(v,r*1.002*Math.sin(ang)))));}for(k=0;k<5;k++)g.line(p[k],p[k+1],'#8b8a85',.38,part);});}
+  }
+  // An annular sector is a solid piece, not a dark marking over a full disc.
+  // It is used for the three-jaw collet and for real open-slot weights.
+  function annularSector(g,c,y0,y1,ri,ro,a0,a1,n,material,part){
+    function p(r,t,y){return[c[0]+r*Math.cos(t),y,c[1]+r*Math.sin(t)];}
+    for(var i=0;i<n;i++){var a=a0+(a1-a0)*i/n,b=a0+(a1-a0)*(i+1)/n;
+      var ia=p(ri,a,y0),ib=p(ri,b,y0),oa=p(ro,a,y0),ob=p(ro,b,y0),it=p(ri,a,y1),jt=p(ri,b,y1),ot=p(ro,a,y1),pt=p(ro,b,y1);
+      g.face([it,jt,pt,ot],material,part);g.face([ia,oa,ob,ib],material,part);g.face([oa,ot,pt,ob],material,part);g.face([ia,ib,jt,it],material,part);
+      if(i===0)g.face([ia,it,ot,oa],material,part);if(i===n-1)g.face([ib,ob,pt,jt],material,part);
+    }
+  }
   function makeFrame(g) {
+    // Open triangular casting connects the two uprights and a third levelling foot.
+    g.tag('frame_base');var feet=[[-.135,0],[.135,0],[0,.135]];
+    for(var k=0;k<3;k++){var a=feet[k],b=feet[(k+1)%3];g.capsuleY(a,b,.019,.006,.026,'cast','frame');g.cylinder([a[0],0,a[1]],[a[0],.009,a[1]],.024,'black','frame',24);g.cylinder([a[0],.008,a[1]],[a[0],.030,a[1]],.004,'chrome','frame',16);}
     [-.135,.135].forEach(function(x){
       g.tag('frame_base');
       g.cylinder([x,0,0],[x,.026,0],.031,'cast','frame',24);
@@ -188,25 +216,36 @@
         g.cylinder([x,y-.022,0],[x,y+.022,0],.019,'silver','frame',24);
         var side=x<0?-1:1;
         g.cylinder([x+side*.016,y,0],[x+side*.031,y,0],.004,'chrome','frame',12);
-        g.knurl([x+side*.028,y,0],[x+side*.044,y,0],.0133,'black','frame',20);
+        starKnob(g,[x+side*.028,y,0],[x+side*.044,y,0],.017,'black','frame');
       });
     });
     g.tag('frame_upper');
     g.box(-.157,1.875,-.019,.314,.023,.038,'silver','frame');
     g.box(-.018,1.877,-.063,.036,.023,.079,'silver','frame');
-    g.cylinder([0,1.855,-.05],[0,1.9,-.05],.009,'silver','wire',18);
-    g.cylinder([0,1.9,-.05],[0,1.931,-.05],.0045,'chrome','wire',14);
-    g.box(-.012,1.897,-.009,.024,.05,.011,'silver','frame');
-    g.cylinder([0,1.952,-.012],[0,1.952,.016],.006,'chrome','frame',12);
-    g.knurl([0,1.952,.008],[0,1.952,.019],.022,'black','frame',28);
-    g.disc([0,1.952,.0192],[0,0,1],.0037,'chrome','frame',12);
+    // Separate upper collet nut, knurled clamping sleeve and top tensioning nut.
+    diamondSleeve(g,[0,1.855,-.05],[0,1.868,-.05],.0102,'darkSteel','wire');
+    g.cylinder([0,1.868,-.05],[0,1.871,-.05],.0085,'chrome','wire',32);
+    diamondSleeve(g,[0,1.871,-.05],[0,1.892,-.05],.0102,'darkSteel','wire');
+    g.cylinder([0,1.892,-.05],[0,1.913,-.05],.009,'chrome','wire',32);
+    diamondSleeve(g,[0,1.913,-.05],[0,1.931,-.05],.013,'silver','wire');
+    // Real pulley, axle and a continuous supply-wire arc above the crossbar.
+    var px=-.034,py=1.967,pz=-.007,pr=.034;
+    g.prism([[-.052,1.897,-.014],[-.016,1.897,-.014],[-.026,1.958,-.014],[-.042,1.958,-.014]],[0,0,.008],'silver','frame');
+    g.cylinder([px,py,pz-.009],[px,py,pz+.012],.005,'chrome','frame',24);
+    g.cylinder([px,py,pz-.004],[px,py,pz+.004],pr-.0015,'black','frame',64);
+    g.ring([px,py,pz-.006],[px,py,pz-.003],pr,pr-.003,'black','frame',64);
+    g.ring([px,py,pz+.003],[px,py,pz+.006],pr,pr-.003,'black','frame',64);
+    g.disc([px,py,pz+.0121],[0,0,1],.0046,'chrome','frame',24);
+    var cable=[];for(var ci=0;ci<=32;ci++){var ct=PI*ci/32;cable.push([px+pr*Math.cos(ct),py+pr*Math.sin(ct),pz]);}
+    for(ci=0;ci<cable.length-1;ci++)g.line(cable[ci],cable[ci+1],'#8e9492',.68,'frame');
+    g.line(cable[0],[0,1.931,-.05],'#8e9492',.68,'frame');g.line(cable[cable.length-1],[-.068,1.898,-.007],'#8e9492',.68,'frame');
     // Solid support plate. Only the moving lower clamp has a small round bore.
     // Connecting each circular sector to the rectangular perimeter avoids the
     // former open rectangular window and leaves a real, closed metal sidewall.
     g.tag('platform');
-    var p=PLATFORM,h=p.hole,dy=p.topY-p.bottomY,outline=[],inner=[],count=64;
+    var p=PLATFORM,h=p.hole,dy=p.topY-p.bottomY,outline=[],inner=[],count=64,neck=-.006;
     for(var k=0;k<count;k++){
-      var a=2*PI*k/count,dx=Math.cos(a),dz=Math.sin(a),tx=dx>0?(p.xMax-h.centerX)/dx:dx<0?(p.xMin-h.centerX)/dx:Infinity,tz=dz>0?(p.zMax-h.centerZ)/dz:dz<0?(p.zMin-h.centerZ)/dz:Infinity,t=Math.min(tx,tz);
+      var a=2*PI*k/count,dx=Math.cos(a),dz=Math.sin(a),tx=dx>0?(p.xMax-h.centerX)/dx:dx<0?(p.xMin-h.centerX)/dx:Infinity,tz=dz>0?(neck-h.centerZ)/dz:dz<0?(p.zMin-h.centerZ)/dz:Infinity,t=Math.min(tx,tz);
       outline.push([h.centerX+dx*t,p.topY,h.centerZ+dz*t]);inner.push([h.centerX+dx*h.radius,p.topY,h.centerZ+dz*h.radius]);
     }
     for(k=0;k<count;k++){var j=(k+1)%count,top=[inner[k],outline[k],outline[j],inner[j]],bottom=top.map(function(q){return[q[0],p.bottomY,q[2]];});
@@ -214,22 +253,30 @@
       g.face([inner[k],inner[j],[inner[j][0],p.bottomY,inner[j][2]],[inner[k][0],p.bottomY,inner[k][2]]].reverse(),'cast','frame');
       g.face([outline[j],outline[k],[outline[k][0],p.bottomY,outline[k][2]],[outline[j][0],p.bottomY,outline[j][2]]].reverse(),'silver','frame');
     }
-    // Shallow V seats locate the two fixed front feet; they do not open the tray.
-    [-.024,.024].forEach(function(x){g.line([x-.003,p.topY+.00012,.016],[x+.003,p.topY+.00012,.024],'#707a7d',.75,'frame');});
-    [-.10,.10].forEach(function(x){g.disc([x,p.topY+.00015,.014],[0,1,0],.0028,'chrome','frame',12);g.line([x-.0017,p.topY+.00022,.014],[x+.0017,p.topY+.00022,.014],'#4c5558',.6,'frame');});
+    // T-shaped projecting tray with three actual shallow machined channels.
+    // The central channel floor remains exactly at the two front-foot contacts.
+    var x0=-.084,w=.168,land=p.topY+.0013,profile=[[neck,land]],grooves=[.009,.020,.031];
+    grooves.forEach(function(z){profile.push([z-.002,land],[z-.00085,p.topY],[z+.00085,p.topY],[z+.002,land]);});profile.push([p.zMax,land]);
+    for(var q=0;q<profile.length-1;q++){var a=profile[q],b=profile[q+1];g.prism([[x0,a[1],a[0]],[x0,b[1],b[0]],[x0,p.bottomY,b[0]],[x0,p.bottomY,a[0]]],[w,0,0],a[1]===p.topY||b[1]===p.topY?'groove':'silver','frame');}
+    [-.135,.135].forEach(function(x){g.disc([x,p.topY+.0002,.013],[0,1,0],.003,'chrome','frame',16);});
   }
 
   function makeLever(g,L) {
     var turn=L.turn,mirrorTurn=L.mirrorTurn;
     g.tag('lever_body');
-    // A narrow rear arm, not a filled triangular plate. The ring leaves the
-    // steel wire free through its centre and rests on the lower clamp's top.
+    // The photographed lever uses a removable bent steel rod, not a washer
+    // around the wire. The rod extends forward through a rectangular clamp.
     g.box(-.027,1.0615,-.006,.054,.0025,.032,'silver','lever',turn);
-    g.box(-.003,1.0615,-.0435,.006,.0025,.038,'cast','lever',turn);
-    g.ring([0,1.0615,-.05],[0,1.064,-.05],.0075,.0034,'cast','lever',32,turn);
-    // A pointed third contact beside the wire can tilt without a flat annular
-    // edge entering the clamp's top. The washer above it retains the wire hole.
-    g.cylinder(REAR,[REAR[0],1.0615,REAR[2]],0,'black','lever',16,turn,.0015);
+    var x=REAR[0],joint=[x,1.069,-.048],tail=[x,1.069,.037];
+    g.cylinder(joint,tail,.00225,'darkSteel','lever',24,turn);
+    g.cylinder(joint,[x,1.064,-.050],.00225,'darkSteel','lever',20,turn,.0016);
+    g.cylinder([x,1.064,-.050],[x,1.0615,-.050],.0016,'darkSteel','lever',16,turn);
+    g.cylinder(REAR,[x,1.0615,REAR[2]],0,'black','lever',16,turn,.0015);
+    g.box(-.003,1.064,-.008,.018,.013,.023,'cast','lever',turn);
+    g.cylinder([.015,1.070,.003],[.020,1.070,.003],.0022,'chrome','lever',16,turn);
+    g.knurl([.019,1.070,.003],[.024,1.070,.003],.0049,'silver','lever',24,turn);
+    // Drilled mounting ears on the yoke, distinct from the two pointed feet.
+    [-.030,.030].forEach(function(xx){g.ring([xx,1.064,.012],[xx,1.069,.012],.0065,.0022,'silver','lever',28,turn);});
     [FRONT_A,FRONT_B].forEach(function(p){g.cylinder(p,[p[0],1.064,p[2]],0,'black','lever',12,turn,.0026);});
     // The mirror's casting flares smoothly into the two forward foot supports.
     g.prism([[-.032,1.064,-.0034],[.032,1.064,-.0034],[.032,1.073,-.0034],[.019,1.080,-.0034],[-.019,1.080,-.0034],[-.032,1.073,-.0034]],[0,0,.0068],'silver','lever',turn);
@@ -240,13 +287,14 @@
       g.prism(quad,[0,0,.0056],'silver','lever',turn);
     }
     g.tag('mirror');
-    g.ring([0,center[1],-.0024],[0,center[1],.0003],.033,MIRROR_RADIUS+.00015,'black','lever',48,mirrorTurn);
-    g.disc([0,center[1],-.0025],[0,0,-1],.0327,'silver','lever',48,null,mirrorTurn);
+    g.ring([0,center[1],-.010],[0,center[1],.0003],.033,MIRROR_RADIUS+.00015,'black','lever',64,mirrorTurn);
+    g.ring([0,center[1],-.0006],[0,center[1],.0007],.0333,MIRROR_RADIUS+.0001,'black','lever',64,mirrorTurn);
+    g.disc([0,center[1],-.0101],[0,0,-1],.0327,'black','lever',64,null,mirrorTurn);
     g.disc(center,[0,0,1],MIRROR_RADIUS,'glass','lever',64,{glass:true,edges:false},mirrorTurn);
     g.tag('mirror_spindle');
     [-1,1].forEach(function(side){
       g.cylinder([side*.0327,center[1],0],[side*.042,center[1],0],.0028,'chrome','lever',12,turn);
-      g.knurl([side*.042,center[1],0],[side*.046,center[1],0],.0048,'black','lever',16,turn);
+      g.cylinder([side*.036,center[1],0],[side*.041,center[1],0],.0063,'silver','lever',28,turn);g.knurl([side*.042,center[1],0],[side*.047,center[1],0],.0058,'darkSteel','lever',32,turn);
     });
     g.tag('lever_body');g.disc([0,1.0707,.0035],[0,0,1],.0022,'black','lever',16,null,turn);
     // Silver reflection bands stay on the mirror plane and retain its round outline.
@@ -260,24 +308,27 @@
     g.tag('loading_wire');
     g.cylinder([0,top,-.05],[0,1.855,-.05],.00029,'wire','wire',8);
     g.tag('loading_clamp');
-    g.cylinder([0,top-.018,-.05],[0,top,-.05],.0108,'chrome','wire',18);
+    g.cylinder([0,top-.018,-.05],[0,top-.003,-.05],.0108,'chrome','wire',40);
+    g.ring([0,top-.003,-.05],[0,top,-.05],.0125,.0096,'chrome','wire',64);
+    for(var jaw=0;jaw<3;jaw++){var ja=2*PI*jaw/3+.018;annularSector(g,[0,-.05],top-.003,top,.00065,.00958,ja,ja+2*PI/3-.036,16,'darkSteel','wire');}
     g.knurl([0,base+.012,-.05],[0,top-.018,-.05],.0125,'cast','wire',24);
     g.cylinder([0,base,-.05],[0,base+.013,-.05],.0106,'silver','wire',18);
-    g.tag('loading_stem');g.cylinder([0,.64-dy,-.05],[0,base,-.05],.0018,'chrome','mass',10);
+    g.tag('loading_stem');g.cylinder([0,.64-dy,-.05],[0,base,-.05],.0008,'wire','mass',12);
+    g.cylinder([0,.640-dy,-.05],[0,.655-dy,-.05],.0068,'black','mass',24);
+    g.cylinder([-.008,.648-dy,-.05],[-.004,.648-dy,-.05],.002,'chrome','mass',12);
     g.tag('loading_mass');
-    var hookCenter=[0,.628-dy,-.05],r=.012;
-    for(var i=0;i<20;i++){
-      var a=PI/2+i*2*PI/20,b=PI/2+(i+1)*2*PI/20;
-      g.cylinder([r*Math.cos(a),hookCenter[1]+r*Math.sin(a),-.05],[r*Math.cos(b),hookCenter[1]+r*Math.sin(b),-.05],.0016,'chrome','mass',8);
-    }
-    [-1,1].forEach(function(side){g.cylinder([0,.616-dy,-.05],[side*.043,.465-dy,-.05],.0013,'chrome','mass',8);});
-    g.cylinder([0,.46-dy,-.05],[0,.465-dy,-.05],.046,'silver','mass',28);
+    // Open J-hook and single hanger stem, with a small bottom retaining disc.
+    // All masses have a genuine radial loading slot and a central bore.
+    var hc=[.002,.629-dy,-.05],hr=.0094,hook=[];
+    for(var i=0;i<=20;i++){var ha=-PI/2+i*1.64*PI/20;hook.push([hc[0]+hr*Math.cos(ha),hc[1]+hr*Math.sin(ha),hc[2]]);}
+    for(i=0;i<hook.length-1;i++)g.cylinder(hook[i],hook[i+1],.0023,'darkSteel','mass',12);
+    g.cylinder([0,.464-dy,-.05],hook[0],.0031,'darkSteel','mass',20);
+    g.cylinder([0,.46-dy,-.05],[0,.465-dy,-.05],.018,'weight','mass',40);
     for(i=0;i<L.discCount;i++){
-      var y=.4665+i*.0054-dy;
-      g.cylinder([0,y,-.05],[0,y+.005,-.05],.042,'weight','mass',32);
-      g.line([-.027,y+.0051,-.018],[.027,y+.0051,-.018],'#697071',.40,'mass');
+      var y=.4665+i*.0145-dy,slit=PI/9,az=PI/2+i*.18;
+      annularSector(g,[0,-.05],y,y+.014,.0045,.042,az+slit/2,az+2*PI-slit/2,48,'weight','mass');
+      g.disc([-.018,y+.01405,-.061],[0,1,0],.0025,'silver','mass',14);
     }
-    g.cylinder([0,.464-dy,-.05],[0,.47+L.discCount*.0054-dy,-.05],.0025,'chrome','mass',12);
   }
 
   function makeTableAndStand(g,L) {
@@ -337,6 +388,8 @@
     g.ring([0,y,1.5115],[0,y,1.514],.0278,.0258,'black','telescope',32);
     g.disc(OBJECTIVE,[0,0,-1],.0258,'lens','telescope',48,{edges:false});
     g.line([-.015,y+.011,1.5119],[.010,y+.018,1.5119],'rgba(148,179,179,.65)',.8,'telescope');
+    // Machined concentric threads visible on the objective bezel.
+    for(var ri=0;ri<4;ri++){var rr=.0285+ri*.00095;for(var ti=0;ti<64;ti++){var ta=2*PI*ti/64,tb=2*PI*(ti+1)/64;g.line([rr*Math.cos(ta),y+rr*Math.sin(ta),1.5129],[rr*Math.cos(tb),y+rr*Math.sin(tb),1.5129],ri%2?'#a0a5a6':'#737a7d',.43,'telescope');}}
     g.cylinder([0,y,1.717],[0,y,1.733],.0224,'silver','telescope',28);
     g.tag('telescope_ocular');g.cylinder([0,y,1.732],[0,y,1.746],.0183,'black','telescope',28);
     g.cylinder([0,y,1.745],[0,y,1.777],.016,'black','telescope',28);
@@ -380,9 +433,17 @@
     var r=RULER;
     g.tag('ruler_scale');
     g.box(r.xMin,r.yMin,r.frontPlaneZ,r.xMax-r.xMin,r.yMax-r.yMin,r.backPlaneZ-r.frontPlaneZ,'silver','ruler');
-    for(var i=0;i<=Math.floor((r.yMax-r.yMin-.010)/.005);i++){
-      var y=r.yMin+.005+i*.005,major=i%10===0,medium=i%2===0,len=major?.014:medium?.009:.0055;
-      g.line([r.xMax-len,y,r.frontPlaneZ-.00012],[r.xMax-.001,y,r.frontPlaneZ-.00012],major?'#242c2e':'#515a5b',major?.8:.48,'ruler');
+    // The physical ruler has a central zero and mirror-written numerals,
+    // centimetre labels and millimetre graduations at BOTH edges.
+    var mid=(r.yMin+r.yMax)/2,z=r.frontPlaneZ-.00012;
+    var glyph={0:[[0,0],[0,1],[.65,1],[.65,0],[0,0]],1:[[.08,.76],[.33,1],[.33,0]],2:[[0,.77],[.12,1],[.55,1],[.65,.8],[.65,.63],[0,0],[.65,0]],3:[[0,.94],[.55,1],[.65,.78],[.35,.5],[.65,.27],[.55,0],[0,.03]],4:[[.55,0],[.55,1],[0,.28],[.65,.28]],5:[[.65,1],[0,1],[0,.5],[.55,.5],[.65,.33],[.55,0],[0,0]],6:[[.55,1],[.12,.82],[0,.4],[0,.1],[.15,0],[.55,0],[.65,.15],[.65,.39],[.5,.52],[0,.4]],7:[[0,1],[.65,1],[.12,0]],8:[[.13,.5],[0,.67],[0,.88],[.13,1],[.52,1],[.65,.88],[.65,.67],[.13,.5],[0,.32],[0,.12],[.13,0],[.52,0],[.65,.12],[.65,.32],[.52,.5],[.13,.5]],9:[[.65,.6],[.15,.5],[0,.65],[0,.9],[.15,1],[.55,1],[.65,.85],[.65,.4],[.52,.12],[.1,0]]};
+    for(var i=-150;i<=150;i++){
+      var y=mid+i*.001,major=i%10===0,medium=i%5===0,len=major?.0082:medium?.0055:.0037,col=i<0?'#8a4843':'#42484a';
+      g.line([r.xMin+.0008,y,z],[r.xMin+len,y,z],col,major?.78:.42,'ruler');g.line([r.xMax-len,y,z],[r.xMax-.0008,y,z],col,major?.78:.42,'ruler');
+      if(major){var label=String(Math.abs(i/10)),h=.0068,spacing=.0052;
+        for(var j=0;j<label.length;j++){var points=glyph[label[j]],cx=r.xCenter+(label.length-1)*spacing/2-j*spacing;
+          for(var k=0;k<points.length-1;k++){var a=points[k],b=points[k+1];g.line([cx-(a[0]-.325)*h,y+(a[1]-.5)*h,z-.00002],[cx-(b[0]-.325)*h,y+(b[1]-.5)*h,z-.00002],col,.78,'ruler');}}
+      }
     }
     // Compact vertical side bracket fixed to the telescope's carriage. The
     // photo shows two short U clamps near the carriage, not high outrigger arms.
@@ -390,13 +451,17 @@
     g.box(-.046, .987,1.625,.006,.136,.009,'silver','ruler');
     g.box(-.047,1.052,1.633,.013,.012,.017,'silver','ruler');
     [.995,1.115].forEach(function(y){
-      g.box(r.xMin-.003,y-.006,1.617,.037,.012,.005,'silver','ruler');
-      g.box(r.xMin-.003,y-.008,1.622,.003,.016,.011,'silver','ruler');
-      g.box(-.047,y-.008,1.622,.004,.016,.011,'silver','ruler');
-      g.box(r.xMin-.003,y-.008,1.629,.038,.016,.004,'silver','ruler');
-      g.cylinder([r.xCenter,y,1.622],[r.xCenter,y,1.625],.0105,'silver','ruler',32);
-      g.cylinder([r.xCenter,y,1.609],[r.xCenter,y,1.622],.0022,'chrome','ruler',12);
-      g.knurl([r.xCenter,y,1.608],[r.xCenter,y,1.614],.0064,'silver','ruler',28);
+      // The two circular pressure pads are behind the ruler. Only the short
+      // outer lips of the U-clamps reach the graduated front surface.
+      g.box(r.xMin-.004,y-.008,1.622,.004,.016,.011,'silver','ruler');
+      g.box(-.048,y-.008,1.622,.004,.016,.011,'silver','ruler');
+      g.box(r.xMin-.004,y-.008,1.629,.039,.016,.004,'silver','ruler');
+      g.box(r.xMin-.004,y-.006,1.622,.006,.012,.003,'silver','ruler');
+      g.box(-.050,y-.006,1.622,.006,.012,.003,'silver','ruler');
+      g.cylinder([r.xCenter,y,1.6281],[r.xCenter,y,1.632],.0115,'silver','ruler',48);
+      g.ring([r.xCenter,y,1.632],[r.xCenter,y,1.633],.0115,.0086,'chrome','ruler',40);
+      g.cylinder([r.xCenter,y,1.632],[r.xCenter,y,1.641],.0024,'chrome','ruler',16);
+      g.knurl([r.xCenter,y,1.639],[r.xCenter,y,1.645],.0074,'silver','ruler',32);
     });
   }
 
@@ -418,7 +483,7 @@
       leverPlateClearsPlatform:slotClear,clippedPlateVertexCount:clipped.length,
       lowerClampClearsSlot:Math.abs(a.columnOffset*.001)+.0125<h.radius,
       clampBoreClearance:h.radius-.0125-Math.abs(a.columnOffset*.001),
-      wireRearFootClearance:.0034-.00029-Math.abs(a.columnOffset*.001),
+      wireRearFootClearance:Math.abs(REAR[0]-a.columnOffset*.001)-.00225-.00029,
       scaleWithinRuler:L.ray.scale[1]>=RULER.yMin+PRESENTATION.opticalHeightShift+(a.telescopeHeight+a.rulerHeight)*.001&&L.ray.scale[1]<=RULER.yMax+PRESENTATION.opticalHeightShift+(a.telescopeHeight+a.rulerHeight)*.001,
       incomingRayBodyClearance:Math.hypot(incomingAtObjective[0]-objective[0],incomingAtObjective[1]-objective[1])-.0324,
       mastBarrelClearance:Math.abs(MAST.x)-MAST.radius-.023,
@@ -436,13 +501,13 @@
       rods:{centers:[[-.135,0,0],[.135,0,0]],radius:.0125,bottomY:.025,topY:2.02,spacing:.27,height:1.995},
       center:L.center.slice(),normal:L.normal.slice(),frontA:L.frontA.slice(),frontB:L.frontB.slice(),rear:L.rear.slice(),
       pivot:L.pivot.slice(),pivotAxis:[L.frontA.slice(),L.frontB.slice()],feet:{frontA:L.frontA.slice(),frontB:L.frontB.slice(),rear:L.rear.slice(),tipRadius:.0016},
-      platform:platform,plate:copy(L.plate),leverStructure:{rearArm:'narrow-bar',rearWireHoleRadius:.0034,frontFeet:2,rearContact:'point-foot-beside-wire',frontSeatZ:.02},lowerClamp:{centerX:A.columnOffset*.001,centerZ:-.05,radius:.0125,topY:1.055-L.shift,bottomY:.99-L.shift},
-      mirror:{shape:'circle',center:L.center.slice(),normal:L.normal.slice(),radius:MIRROR_RADIUS,rimOuterRadius:.033,boundary:boundary},
-      ruler:copy(RULER),rulerMount:{clampHeights:[.995,1.115],verticalRail:true,shortArmLength:.025,scaleOnFrontOnly:true},objective:L.objective.slice(),ray:copy(L.ray),distanceD:L.distanceD,
+      platform:Object.assign(platform,{shape:'T-shaped',grooveCentersZ:[.009,.020,.031],grooveDepth:.0013}),plate:copy(L.plate),leverStructure:{rearArm:'bent-rod',rearWireHoleRadius:0,rearRodRadius:.00225,frontFeet:2,rearContact:'point-foot-beside-wire',frontSeatZ:.02},lowerClamp:{centerX:A.columnOffset*.001,centerZ:-.05,radius:.0125,topY:1.055-L.shift,bottomY:.99-L.shift},
+      mirror:{shape:'circle',center:L.center.slice(),normal:L.normal.slice(),radius:MIRROR_RADIUS,rimOuterRadius:.0333,backHousingDepth:.010,boundary:boundary},
+      ruler:copy(RULER),rulerMount:{clampHeights:[.995,1.115],verticalRail:true,shortArmLength:.025,scaleOnFrontOnly:true,mirroredNumerals:true,divisionM:.001},objective:L.objective.slice(),ray:copy(L.ray),distanceD:L.distanceD,
       telescope:{axis:{point:L.objective.slice(),direction:unit(sub(scopePoint([0,1.107,1.79],A,true),L.objective))},barrelRadius:.023,objectiveOuterRadius:.0324,zMin:1.5115,zMax:1.790,mast:copy(MAST),baseFeet:copy(BASE_FEET),sharedRulerStand:true,largeFocusWheelSide:1},
       table:{topY:.75,bottomY:.715,xMin:-.36,xMax:.34,zMin:1.30,zMax:1.99},
       wire:{top:[0,1.855,-.05],bottom:[A.columnOffset*.001,1.055-L.shift,-.05],initialLength:.8,displayLength:.8+L.shift,physicalExtensionM:L.wireExtensionM},
-      massAssembly:{panBottomY:.46-L.shift,panTopY:.465-L.shift,discRadius:.042,discThickness:.005,discCount:L.discCount,stemBottomY:.64-L.shift},
+      massAssembly:{panBottomY:.46-L.shift,panTopY:.465-L.shift,discRadius:.042,discThickness:.014,slotAngleDeg:20,discCount:L.discCount,stemBottomY:.64-L.shift},
       diagnostics:diagnostics(L)
     };
     var dy=PRESENTATION.opticalHeightShift,dz=PRESENTATION.scopeShiftZ,lift=PRESENTATION.loadingLift;
