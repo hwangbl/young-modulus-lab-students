@@ -7,14 +7,78 @@
 .yd .yd-rules-dialog{width:min(1120px,calc(100vw - 32px));max-width:calc(100vw - 32px);max-height:92vh;max-height:92dvh;padding:20px;border:1px solid #cadbe8;border-radius:15px;background:#fff;color:#23415b;box-shadow:0 16px 70px #173e6540;overflow:hidden}.yd .yd-rules-dialog::backdrop{background:#17324db3}.yd .yd-rules-header{display:flex;align-items:center;justify-content:space-between;gap:16px;margin-bottom:12px}.yd .yd-rules-header h3{margin:0}.yd .yd-rules-controls{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-bottom:12px}.yd .yd-rules-controls .yd-button{padding:7px 12px}.yd .yd-rules-controls [aria-pressed="true"]{background:#e9f4fc;color:#075f9d;border-color:#75a6c9}.yd .yd-rules-controls span{font-size:12px;color:#607d94}.yd .yd-rules-viewport{overflow:auto;max-height:calc(92vh - 158px);max-height:calc(92dvh - 158px);border:1px solid #dce6ef;border-radius:7px;background:#fff;overscroll-behavior:contain;touch-action:pan-x pan-y}.yd .yd-rules-viewport img{display:block;height:auto}.yd .yd-rules-viewport[data-rules-view="fit"] img{width:100%;max-width:100%}.yd .yd-rules-viewport[data-rules-view="original"] img{width:auto;max-width:none}@media(max-width:480px){.yd .yd-rules-dialog{padding:13px;width:calc(100vw - 18px);max-width:calc(100vw - 18px)}.yd .yd-rules-header h3{font-size:16px}.yd .yd-rules-controls span{width:100%}.yd .yd-rules-viewport{max-height:calc(92vh - 180px);max-height:calc(92dvh - 180px)}}@media print{body.yd-print-active .yd .yd-rules-dialog,body.yd-print-active .yd .yd-rules-open{display:none!important}}
 .yd .yd-demo-dialog{width:min(460px,calc(100vw - 32px));max-width:calc(100vw - 32px);max-height:90vh;padding:22px;border:1px solid #cadbe8;border-radius:15px;background:#fff;color:#23415b;box-shadow:0 16px 70px #173e6540}.yd .yd-demo-dialog::backdrop{background:#17324db3}.yd .yd-demo-dialog .yd-field input{font-size:17px;letter-spacing:.08em}.yd .yd-demo-error{min-height:23px;margin:9px 0 13px;color:#a0442f;font-size:12px}.yd .yd-demo-actions{display:flex;justify-content:flex-end;gap:9px}@media(max-width:480px){.yd .yd-demo-dialog{padding:17px}.yd .yd-demo-dialog .yd-rules-header h3{font-size:17px}}@media print{body.yd-print-active .yd .yd-demo-dialog{display:none!important}}
 
-/* Graph appearance controls share the preview and export marker style. */
-.yd .yd-plot-controls{display:flex;flex-wrap:wrap;align-items:center;gap:12px 18px;padding:13px 15px;margin:14px 0;border:1px solid var(--yd-border);background:#f6f9fb;min-width:0}
-.yd .yd-plot-controls label{display:grid;gap:5px;min-width:150px;flex:1 1 170px;font-size:12px;color:#356784;font-weight:600}
-.yd .yd-plot-controls select{font:inherit;font-size:13px;border-radius:0;padding:8px;min-height:38px}
-.yd .yd-plot-controls .yd-plot-size-label{grid-template-columns:1fr auto}
-.yd .yd-plot-size-label input{grid-column:1/-1;width:100%;min-width:0;height:28px;padding:0;margin:0;accent-color:#246891}
-.yd .yd-plot-size-label output{font-style:normal;font-variant-numeric:tabular-nums;color:#10405c}
-.yd .yd-plot-controls .yd-button{padding:8px 10px;font-size:12px;align-self:end;min-height:38px}
-.yd .yd-plot-controls .yd-plot-hint{flex:0 0 100%;font-size:11px;line-height:1.7;margin:0;color:#627986}
-@media(max-width:480px){.yd .yd-plot-controls{padding:12px;gap:10px}.yd .yd-plot-controls label{min-width:0;flex-basis:100%}.yd .yd-plot-controls .yd-button{width:100%}}
-@media print{body.yd-print-active .yd .yd-plot-controls{display:none!important}}
+/* 制图工作台 */
+.yd .yp-modes {display:flex;gap:14px;border-bottom:1px solid #c6d5df;margin:0 0 15px}
+.yd .yp-modes button {border:0;border-bottom:2px solid transparent;padding:6px 2px;color:#506b7a;background:none;font:inherit;font-size:14px;cursor:pointer}
+.yd .yp-modes button[aria-pressed=true] {border-color:#166686;color:#10405c;font-weight:650}
+@media print {body.yd-print-active .yp .yp-modes{display:none!important}}
+.yd .yp {min-width:0;container-type:inline-size}
+.yd .yp-head,.yd .yp-section-head,.yd .yp-dialog-head {display:flex;align-items:center;justify-content:space-between;gap:12px}
+.yd .yp-head h3,.yd .yp-section-head h4,.yd .yp-dialog-head h3 {margin:0}
+.yd .yp-head .yd-kicker {margin-bottom:3px}
+.yd .yp .yp-intro {margin:8px 0 17px;color:#536d7c;font-size:14px;line-height:1.65}
+.yd .yp .yp-body {display:grid;gap:14px;min-width:0;color:#183d53}
+.yd .yp h4 {font-size:16px;font-weight:650;line-height:1.5}
+.yd .yp .yp-sheet-area,.yd .yp .yp-inspector {min-width:0;background:#f5f8fa;border:1px solid #cbd9e1;padding:13px 15px}
+.yd .yp .yp-chart-area {min-width:0}
+.yd .yp .yp-section-head>span {min-width:0;color:#506d7d;font-size:13px;text-align:right;overflow-wrap:anywhere;font-variant-numeric:tabular-nums}
+.yd .yp .yp-actions,.yd .yp .yp-export,.yd .yp .yp-chips {display:flex;flex-wrap:wrap;align-items:center;gap:7px}
+.yd .yp .yp-actions,.yd .yp .yp-export {margin-top:10px}
+.yd .yp .yd-button {padding:6px 12px;min-height:36px;line-height:1.45;font-size:14px;white-space:normal}
+.yd .yp .yp-help {color:#536c7b;font-size:13px;line-height:1.65;margin:7px 0 0}
+.yd .yp details {margin:8px 0 0;padding:7px 0 0;border-color:#d4e0e6}
+.yd .yp summary {font-size:14px}
+.yd .yp details[open]>summary {margin-bottom:8px}
+.yd .yp .yp-add,.yd .yp .yp-rowplot {display:flex;flex-wrap:wrap;align-items:end;gap:8px;margin:8px 0}
+.yd .yp .yp-add label,.yd .yp .yp-rowplot label {flex:1;min-width:136px}
+.yd .yp label {display:grid;gap:4px;min-width:0;color:#30596f;font-size:14px;font-weight:550;line-height:1.5}
+.yd .yp select,.yd .yp input:not([type=file]) {box-sizing:border-box;width:100%;min-width:0;height:37px;padding:5px 9px;background:#fff;color:#133c54;border:1px solid #aebfcb;border-radius:3px;font:inherit;font-weight:450;font-size:14px}
+.yd .yp select {appearance:none;padding-right:28px;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'%3E%3Cpath d='m1 1 5 5 5-5' fill='none' stroke='%23385d74' stroke-width='1.5'/%3E%3C/svg%3E");background-repeat:no-repeat;background-position:right 9px center}
+.yd .yp input[type=color] {padding:4px;cursor:pointer}
+.yd .yp input[aria-invalid=true] {border-color:#a34536;background:#fff4ed}
+.yd .yp input:focus-visible,.yd .yp button:focus-visible,.yd .yp select:focus-visible,.yd .yp summary:focus-visible {outline:2px solid #156884;outline-offset:2px}
+.yd .yp .yp-chips {margin:10px 0}
+.yd .yp .yp-chips button {border:1px solid #c4d3dc;background:#fff;color:#2f576d;border-radius:4px;padding:4px 9px;max-width:100%;font:inherit;font-size:13px;overflow-wrap:anywhere;cursor:pointer}
+.yd .yp .yp-chips button[aria-pressed=true],.yd .yp .yd-button[aria-pressed=true] {background:#deedf4;color:#103f58;border-color:#5590aa}
+.yd .yp-paper {position:relative;border:1px solid #bbced9;background:#fff;overflow:hidden}
+.yd .yp-paper svg {display:block;width:100%;height:auto}
+.yd .yp-paper.yp-picking {cursor:crosshair;touch-action:manipulation}
+.yd .yp-empty {pointer-events:none;position:absolute;inset:0;display:flex;align-items:center;justify-content:center;flex-direction:column;gap:5px;color:#587484;font-size:14px;text-align:center;padding:16px}
+.yd .yp-empty b {font-weight:550;font-size:18px;color:#385c70}
+.yd .yp .yp-fields {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(132px,100%),1fr));gap:9px 12px;margin:10px 0 0}
+.yd .yp .yp-model {display:grid;gap:8px;margin-top:10px}
+.yd .yp .yp-model .yp-help,.yd .yp .yp-model details,.yd .yp .yp-model .yp-actions {margin:0}
+.yd .yp .yp-model input.yp-formula {font-family:ui-monospace,Menlo,Consolas,monospace;font-size:16px}
+.yd .yp .yp-link,.yd .yp [data-paction=remove] {min-height:30px;padding:3px 5px;font:inherit;font-size:13px;background:transparent;color:#285d78;border:0;text-decoration:underline;text-underline-offset:3px;cursor:pointer}
+.yd .yp [data-paction=remove] {color:#835440}
+.yd .yp .yp-fit-result {white-space:pre-line;font-size:14px;color:#284f64;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+.yd .yp .yp-message,.yd .yp .yp-warning {margin:0;color:#315f76;font-size:14px;line-height:1.6;overflow-wrap:anywhere}
+.yd .yp .yp-warning {color:#875328;margin-top:6px}
+.yd .yp .yp-message:empty {display:none}
+.yd .yp .yp-table-scroll {max-height:225px;overflow:auto;border:1px solid #d4dfe6;background:white}
+.yd .yp table {border-collapse:separate;border-spacing:0;width:100%;font-size:13px;text-align:left;white-space:nowrap}
+.yd .yp th,.yd .yp td {width:auto;padding:3px 6px;border:0;border-right:1px solid #e0e8ed;border-bottom:1px solid #e0e8ed;font-variant-numeric:tabular-nums}
+.yd .yp thead th {position:sticky;top:0;background:#eaf1f5;color:#365970;z-index:1;font-weight:600}
+.yd .yp td input[data-cell] {height:29px;min-width:58px;font-size:14px;padding:2px 4px;border-color:transparent;background:#fff}
+.yd .yp .yp-sr {position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+.yd .yp-dialog {width:min(1340px,96vw);max-width:96vw;max-height:94vh;max-height:94dvh;padding:0;border:1px solid #a9c1cf;background:#fff;color:#193e55;overflow:auto}
+.yd .yp-dialog::backdrop {background:#132f44b3}
+.yd .yp-dialog-head {position:sticky;top:0;z-index:3;background:#fff;border-bottom:1px solid #cddbe3;padding:12px 18px}
+.yd .yp-dialog-slot {padding:16px}
+@media(min-width:900px) {
+  .yd .yp-dialog-slot .yp-body {grid-template-columns:minmax(0,1fr) minmax(285px,34%);grid-template-areas:"chart sheet" "chart editor" "message message";align-content:start;align-items:start;gap:12px 18px}
+  .yd .yp-dialog .yp-chart-area{grid-area:chart;position:sticky;top:65px}
+  .yd .yp-dialog .yp-sheet-area{grid-area:sheet}
+  .yd .yp-dialog .yp-inspector{grid-area:editor}
+  .yd .yp-dialog .yp-message{grid-area:message}
+}
+@media(max-width:540px) {
+  .yd .yp .yp-sheet-area,.yd .yp .yp-inspector{padding:10px}
+  .yd .yp .yp-dialog {width:100vw;max-width:100vw;max-height:100dvh}
+  .yd .yp .yp-dialog-slot{padding:10px}
+  .yd .yp .yp-add label{min-width:115px}
+}
+@media print {
+  body.yd-print-active .yp .yp-intro,body.yd-print-active .yp .yp-head button,body.yd-print-active .yp .yp-sheet-area,body.yd-print-active .yp .yp-add,body.yd-print-active .yp .yp-inspector,body.yd-print-active .yp .yp-export,body.yd-print-active .yp .yp-chips,body.yd-print-active .yp .yp-section-head,body.yd-print-active .yp .yp-message,body.yd-print-active .yp .yp-empty,body.yd-print-active .yp .yp-warning{display:none!important}
+  body.yd-print-active .yp{container-type:normal}
+}
