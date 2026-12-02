@@ -124,7 +124,7 @@
     });
     return changed;
   }
-  function calculate(input) {
+  function calculate(input, options) {
     var state = normalize(input), f = state.fields, result = {
       errors: [], warnings: [], missing: [], invalidKeys: [], means: [], diameters: [], pairs: [], selected: [], ready: false,
       demo: state.demo, E: null, uncertainty: null, fit: null, masses: [], d: null, uA: null, dn: null, deltaF: null
@@ -181,7 +181,7 @@
         if (Math.abs(range / result.signedDn) > 0.1) result.warnings.push('所选逐差的极差超过均值的 10%，建议核对读数并检查摩擦、回程或非线性。此提醒不自动剔除数据。');
       }
     }
-    if (readingsComplete && step !== null) {
+    if ((!options || options.fit !== false) && readingsComplete && step !== null) {
       var x = result.masses, y = result.means, xm = mean(x), ym = mean(y);
       var sxx = x.reduce(function (sum, v) { return sum + Math.pow(v - xm, 2); }, 0);
       var sxy = x.reduce(function (sum, v, index) { return sum + (v - xm) * (y[index] - ym); }, 0);
@@ -433,8 +433,8 @@
     return rows;
   }
   function csvTemplate() { return rowsCSV(dataRows(blankState())); }
-  function exportDataCSV(input) {
-    var s = normalize(input), roundedFields = canonicalizeScaleValues(s), r = calculate(s), rows = dataRows(s), fitShown = fitDisplay(r, s.fields), differences = differenceDisplay(r, s.fields);
+  function exportDataCSV(input, includeFit) {
+    var s = normalize(input), roundedFields = canonicalizeScaleValues(s), r = calculate(s, {fit:includeFit!==false}), rows = dataRows(s), fitShown = fitDisplay(r, s.fields), differences = differenceDisplay(r, s.fields);
     if (roundedFields.length) rows.push(['说明', '标尺精度', '导出时已将 ' + roundedFields.length + ' 项原始标尺读数按 0.1 mm 修约：' + roundedFields.join('、')]);
     rows.push([], ['报告', '以下为计算结果，导入时自动忽略', '', '', '内部全精度；E、d̄ 为 3 位有效数字；逐差、力增量及增量比按运算规则显示；误差和不确定度显示 ' + s.digits + ' 位可疑数字；E ± u 末位对齐；误差输入行保留未修约原值'], ['报告', '取数方法', s.method === 'endpoint' ? '七级端点法' : '四级逐差法'], ['报告', '修正后平均直径', r.d !== null ? sig(r.d, 3) : '', 'mm'], ['报告', 'uA(d̄)', r.uA !== null ? sig(r.uA, s.digits) : '', 'mm']);
     for (var n = 0; n < 8; n++) rows.push(['报告', '第 ' + (n + 1) + ' 行标尺均值', r.means[n] === null ? '' : meanDisplay(s.fields['up' + n], s.fields['down' + n]), 'mm', '总质量 ' + r.masses[n] + ' kg']);
@@ -445,6 +445,7 @@
     rows.push(['报告', 'uA(Δn)', r.uAn === null ? '未评估' : sig(r.uAn, s.digits), 'mm']);
     if (r.uncertainty) r.uncertainty.shares.forEach(function (share, index) { rows.push(['报告', ['L', 'D', 'b', 'd̄', 'Δn'][index] + ' 对总方差的贡献', sig(share * 100, s.digits), '%']); });
     rows.push(['报告', 'u(E)', r.uncertainty ? sig(r.uncertainty.u / 1e9, s.digits) : '', 'GPa'], ['报告', 'u(E)（未修约，复核用）', r.uncertainty ? r.uncertainty.u : '', 'Pa'], ['报告', '相对标准不确定度', r.uncertainty ? sig(r.uncertainty.relative * 100, s.digits) : '', '%'], ['报告', '课程结果 E ± u（k=1）', r.uncertainty ? roundedMeasurement(r.E, r.uncertainty.u, s.digits) + (r.uncertainty.approximate ? '（近似评定：Δn仅B类，A类未评估）' : '') : '未评定'], ['报告', '补充 E ± U（k=2）', r.uncertainty ? roundedMeasurement(r.E, r.uncertainty.U, s.digits) + (r.uncertainty.approximate ? '（近似评定）' : '') : '未评定'], ['报告', '检查提醒', r.errors.concat(r.warnings, r.uncertaintyErrors).join('；')]);
+    if (includeFit === false) rows = rows.filter(function(row){return !(row[0] === "报告" && (/^拟合/.test(row[1]) || row[1] === "R²"));});
     return rowsCSV(rows);
   }
   // RFC 4180-style state machine: preserves commas and newlines within quoted cells.
@@ -582,13 +583,14 @@
       '<article class="yd-card"><div class="yd-kicker">03 / 逐差检验</div><h3>选择取数方法</h3><label class="yd-method" for="' + uid + '-method">计算方法<select id="' + uid + '-method" data-method><option value="successive">原指导书：四级逐差法（默认）</option><option value="endpoint">数据处理课件：七级端点法</option></select></label><p class="yd-help" data-out="methodHint"></p><p class="yd-note">原指导书采用四组逐差的平均值，也允许合理选择两组数据求力与读数的增量比。此处默认使用全部四组，可按教师要求选择取数组。</p><div class="yd-pairs">' + pairMarkup + '</div><div class="yd-report-lines"><div class="yd-report-line"><span data-out="dnLabel">所选逐差绝对均值 Δn</span><strong data-out="dn">— mm</strong></div><div class="yd-report-line"><span data-out="forceLabel">对应力增量 ΔF = 4mg</span><strong data-out="force">— N</strong></div><div class="yd-report-line"><span data-out="ratioLabel">ΔF/Δn（按运算规则显示）</span><strong data-out="forceRatio">— N/mm</strong></div></div><p class="yd-help">逐差保留符号以检查方向，计算时取所选逐差均值的绝对值。完整输入 8 组增减载读数后再输出 E；平台不自动删除异常值。</p></article></div>' +
       '<div class="yd-stack"><article class="yd-card yd-result"><div class="yd-kicker">杨氏模量 · 实验结果</div><h3 data-out="methodResult">逐差法测得 E</h3><div class="yd-value" data-out="E">— <span>GPa</span></div><small data-out="resultHint">完成原始测量记录后自动计算</small><div class="yd-toast" data-out="demoNotice" hidden style="color:#ffe1af">当前为模拟教学数据，不能作为实测结果提交。</div></article>' +
       '<article class="yd-card"><h3>从读数到杨氏模量</h3><div class="yd-formula" aria-label="E 等于 8 乘力增量乘原长乘镜尺距离，除以 π 乘直径平方乘光杠杆臂长乘标尺位移">E = 8ΔF L D / (πd̄² b Δn)</div><p class="yd-note">内部统一换算为 m、kg、N，E 的计算单位为 Pa，显示时除以 10⁹ 转为 GPa。预载用于拉直金属丝，ΔF 取所选两读数之间的增量。</p><div class="yd-status" data-out="status" role="status" aria-live="polite"></div></article>' +
-      '<article class="yd-card"><div class="yd-kicker">线性关系</div><h3>用标尺均值描点与拟合</h3><div class="yd-plot-controls" role="group" aria-label="散点显示设置"><label for="' + uid + '-plot-symbol">散点符号<select id="' + uid + '-plot-symbol" data-plot-symbol>' + plotSymbols.map(function (item) { return '<option value="' + item.value + '">' + item.label + '</option>'; }).join('') + '</select></label><label class="yd-plot-size-label" for="' + uid + '-plot-size">散点大小 <output data-out="plotSize" for="' + uid + '-plot-size">10 px</output><input id="' + uid + '-plot-size" data-plot-size type="range" min="4" max="18" step="1" value="10"></label><button type="button" class="yd-button yd-quiet" data-action="reset-plot-style">恢复默认样式</button><p class="yd-plot-hint">大小按图中的符号宽度设置；图例、预览与导出图片同步更新。</p></div><div class="yd-graph" data-out="graph"></div><div class="yd-graph-actions"><button class="yd-button yd-quiet" type="button" data-action="svg" disabled>导出 SVG 图片</button><button class="yd-button yd-quiet" type="button" data-action="png" disabled>导出高清 PNG</button><span>白底 · 含图名、单位、刻度与拟合信息</span></div><div class="yd-fit-stats"><span>斜率 <strong data-out="slope">—</strong> mm/kg</span><span>截距 <strong data-out="intercept">—</strong> mm</span><span>R² <strong data-out="r2">—</strong></span></div><p class="yd-help" data-out="fitE">8 个均值点用于最小二乘拟合，作为取数法的交叉检查。</p></article>' +
       '<article class="yd-card"><div class="yd-kicker">不确定度自动评估</div><h3>误差限自动建议，也可手动修改</h3><p class="yd-note">已按课程资料填写<strong>仪器误差限</strong>与<strong>估读误差限</strong>建议值（单位 mm）。L、D 的仪器限随原始长度自动计算；修改任何误差限后，该项保留为手动值。平台按均匀分布自动除以 √3，再合成 A、B 类分量；不必输入最终 u 值。标尺 n 的误差限指每个增减载<strong>均值端点</strong>。</p><label class="yd-digits-control">误差与不确定度显示<select data-digits><option value="1">1 位可疑数字</option><option value="2">2 位可疑数字（默认）</option></select></label><p class="yd-help">显示位数仅控制自动建议外观与报告修约，不改变计算精度；手动输入及 CSV 输入行保留原值，下方另列报告显示值。</p><button class="yd-button yd-quiet yd-restore-errors" type="button" data-action="restore-errors">恢复课程建议值</button><div class="yd-table-wrap"><table class="yd-table yd-error-table"><thead><tr><th>物理量</th><th>仪器误差限 / mm</th><th>估读误差限 / mm</th></tr></thead><tbody>' + errorQuantities.map(function (q) { return '<tr><th scope="row">' + ({L:'L',D:'D',b:'b',d:'直径 d',n:'标尺均值 n'})[q] + '</th><td>' + input('i' + q, q + ' 仪器误差限', '无此项填 0') + '</td><td>' + input('e' + q, q + ' 估读误差限', '无此项填 0') + '</td></tr>'; }).join('') + '</tbody></table></div><p class="yd-help">估读限填写未被重复测量散度涵盖的分辨或判断分量；若已计入 A 类且无额外来源，可填 0，避免重复计算。共同仪器误差不因重复次数变多而自动缩小；直径误差限按零差修正后的直径填写；若零差改正值另有不确定度，请并入相应误差限，同一校准来源勿重复计入。</p><div class="yd-standard-components" data-out="standardComponents"></div><div class="yd-status" data-out="uncertaintyStatus" role="status" aria-live="polite">可稍后填写。</div><div class="yd-budget" data-out="budget" hidden></div><details><summary>查看建议值、自动评估模型与课程近似</summary><p>卷尺仪器误差限 = (0.2 × 测量值(mm)/1000 + 0.3) mm，因此 iL = 0.2L(m) + 0.3 mm，iD 同理；内部使用未修约值。固定建议：L 估读 2 mm、D 估读 5 mm；b 仪器 0.02 mm、估读 0.2 mm；直径仪器 0.004 mm、估读 0.002 mm；标尺仪器 0.15 mm、估读 1 mm。请按实际仪器或教师要求覆盖建议。导入文件中已填的误差值按手动值保留。</p><p>L、D、b：u(x) = √[(仪器限² + 估读限²)/3]。直径：uA(d̄) = √[Σ(dᵢ − d̄)²/(9×8)]，u(d̄) = √[uA(d̄)² + 仪器限²/3 + 估读限²/3]。</p><p>逐差法选 q≥2 组：uA(Δn) = √[Σ(δᵢ − δ̄)²/(q(q−1))]。标尺 B 类按课件保守处理：uB(Δn) = √[2(仪器限² + 估读限²)/3]，不按 q 缩小；u(Δn) = √[uA² + uB²]。此模型没有把共同系统误差当作独立重复读数；完全共同的加性零点偏差在差分中可抵消，但未分析的刻度等误差不据此减小。只有一组逐差或采用端点法时，不能从现有数据评估 Δn 的 A 类；平台按课件近似仅使用其 B 类，并为结果标注“近似评定”。</p><p>按资料近似忽略砝码与 g 的不确定度（须满足 u(ΔF)/ΔF 远小于 u(Δn)/Δn），5 个输入量之间视为独立：uᵣ(E)² = [u(L)/L]² + [u(D)/D]² + [u(b)/b]² + [2u(d̄)/d̄]² + [u(Δn)/Δn]²；u(E) = E·uᵣ(E)，U = 2u(E)。资料示例误差限：L 估读 2 mm、D 估读 5 mm、b 估读 0.2 mm，测微计仪器 0.004 mm；需按实际仪器与教师要求填写，勿照搬示例。</p></details></article>' +
       '<article class="yd-card"><h3>实验报告摘录</h3><div class="yd-report-lines"><div class="yd-report-line"><span>E（3 位有效数字）</span><strong data-out="reportE">待完成</strong></div><div class="yd-report-line"><span data-out="uDigitsLabel">合成标准不确定度 u(E)（2 位可疑数字）</span><strong data-out="u">未评定</strong></div><div class="yd-report-line"><span>相对标准不确定度</span><strong data-out="relative">未评定</strong></div><div class="yd-report-line"><span>课程结果 E ± u(E)，k = 1</span><strong data-out="standard">未评定</strong></div><div class="yd-report-line"><span>补充：E ± U，k = 2</span><strong data-out="expanded">未评定</strong></div></div><p class="yd-help">d̄ 和单独计算的 E 按资料保留 3 位有效数字；逐差与端点差按相减时最粗末位显示，逐差均值按所选逐差之和的有效位数显示，组数为准确数；ΔF 按质量与 g 的有效位数，ΔF/Δn 按两者较少的有效位数显示；误差限与标准不确定度可选择 1 或 2 位可疑数字，默认 2 位。最终先修约 u(E)，再让 E 的末位对齐；内部保留完整精度，不从单独 E 的三位显示值二次计算。补充结果 E ± U 采用相同修约方式；k = 2 为覆盖因子，不自动等同于确定的置信概率。</p></article></div></div>' +
+      '<article class="yd-card" style="margin-top:16px"><div data-scientific-plot></div></article>' +
       '<div class="yd-notice">原始记录请以实验现场观测为准。线性拟合只能辅助检查，不能替代弹性限度、摩擦、振动及调焦等实验条件的判断。</div><p class="yd-footer">数据仅保存在当前浏览器，建议完成记录后导出 CSV 留存。演示数据通过 E ≈ 200 GPa 的数学模型生成，所有演示参数均为教学假设。</p><div class="yd-toast" data-out="toast" role="status" aria-live="polite"></div>' +
       '<dialog class="yd-rules-dialog" aria-labelledby="' + uid + '-rules-title"><div class="yd-rules-header"><h3 id="' + uid + '-rules-title">有效数字运算规则</h3><button type="button" class="yd-button yd-quiet" data-action="close-rules" aria-label="关闭有效数字规则">关闭</button></div><div class="yd-rules-controls"><button type="button" class="yd-button yd-quiet" data-action="rules-fit" aria-pressed="true">适应窗口</button><button type="button" class="yd-button yd-quiet" data-action="rules-original" aria-pressed="false">原始尺寸</button><span>可纵向或横向滚动查看；按 Esc 关闭。</span></div><div class="yd-rules-viewport" data-rules-view="fit"><img data-rules-image loading="lazy" alt="有效数字加减乘除、幂根、对数指数、函数与准确常数等运算规则原图"></div></dialog>' +
       '<dialog class="yd-demo-dialog" aria-labelledby="' + uid + '-demo-title"><form data-demo-form method="dialog" novalidate><div class="yd-rules-header"><h3 id="' + uid + '-demo-title">演示数据验证</h3><button type="button" class="yd-button yd-quiet" data-action="close-demo" aria-label="关闭演示数据验证">关闭</button></div><p class="yd-note" id="' + uid + '-demo-hint">请输入教师提供的验证码后填入演示数据。每次使用均需验证。</p><label class="yd-field" for="' + uid + '-demo-code">验证码<input id="' + uid + '-demo-code" data-demo-code name="demo-code" type="text" autocomplete="off" spellcheck="false" required autofocus aria-describedby="' + uid + '-demo-hint ' + uid + '-demo-error" aria-invalid="false"></label><p class="yd-demo-error" id="' + uid + '-demo-error" data-demo-error role="status" aria-live="polite"></p><div class="yd-demo-actions"><button class="yd-button yd-quiet" type="button" data-action="close-demo">取消</button><button class="yd-button" type="submit">填入演示数据</button></div></form></dialog>';
     container.appendChild(wrapper);
+    var plotController = global.ScientificPlot && global.ScientificPlot.mount(wrapper.querySelector("[data-scientific-plot]"), {storageKey:"young-lab-scientific-plot-v1", getData:function(){var r=calculate(state,{fit:false});return {source:state.demo?"演示数据 · 非实测":"杨氏模量 · 本次实验记录",columns:[{name:"总质量 M",unit:"kg"},{name:"拉力 F",unit:"N"},{name:"增载读数",unit:"mm"},{name:"减载读数",unit:"mm"},{name:"标尺均值",unit:"mm"}],rows:r.masses.map(function(m,i){return [m,m!==null&&r.g!==null?m*r.g:null,r.invalidKeys.indexOf("up"+i)<0?state.fields["up"+i]:"",r.invalidKeys.indexOf("down"+i)<0?state.fields["down"+i]:"",r.means[i]];})};}});
     var outputs = {};
     wrapper.querySelectorAll('[data-out]').forEach(function (node) { outputs[node.dataset.out] = node; });
     var inputs = {};
@@ -613,7 +615,7 @@
     function text(name, value) { outputs[name].textContent = value; }
     function render() {
       state = normalize(state);
-      var result = calculate(state); lastResult = result;
+      var result = calculate(state,{fit:false}); lastResult = result;
       var differences = differenceDisplay(result, state.fields);
       outputs.migration.hidden = !state.migrated;
       errorKeys.forEach(function (key) {
@@ -652,18 +654,8 @@
       if (differences.note) notes.push(differences.note);
       outputs.status.dataset.state = result.errors.length ? 'error' : (result.ready ? 'ready' : 'waiting');
       notes.forEach(function (message) { var line = document.createElement('div'); line.textContent = message; outputs.status.appendChild(line); });
-      wrapper.querySelector('[data-plot-symbol]').value = state.plotStyle.symbol;
-      wrapper.querySelector('[data-plot-size]').value = String(state.plotStyle.size);
-      text('plotSize', state.plotStyle.size + ' px');
-      wrapper.querySelector('[data-plot-size]').setAttribute('aria-valuetext', state.plotStyle.size + ' 像素');
-      outputs.graph.innerHTML = graphMarkup(result, state.fields, uid, state.plotStyle);
-      ['svg', 'png'].forEach(function (action) { wrapper.querySelector('[data-action="' + action + '"]').disabled = !result.fit || !outputs.graph.querySelector('svg'); });
       outputs.standardComponents.replaceChildren();
       if (result.standardComponents) errorQuantities.forEach(function (q) { var value = result.standardComponents[q], row = document.createElement('div'); row.textContent = 'u(' + (q === 'd' ? 'd̄' : q === 'n' ? 'Δn' : q) + ') = ' + (value === null ? '待原始数据' : sig(value, state.digits) + ' mm'); outputs.standardComponents.appendChild(row); });
-      var fitShown = fitDisplay(result, state.fields);
-      text('slope', fitShown ? fitShown.slope : '—'); text('intercept', fitShown ? fitShown.intercept : '—'); text('r2', fitShown ? fitShown.r2 : '—');
-      var fitHint = result.fit && Number.isFinite(result.fit.E) ? '平均读数最小二乘拟合对应 E = ' + sig(result.fit.E / 1e9, 3) + ' GPa，供与取数法交叉检查。F = Mg，因此 n–M 图与 n–F 图线性等价；此处斜率单位为 mm/kg。' : '8 个均值点用于最小二乘拟合，作为取数法的交叉检查。F = Mg，因此 n–M 图与 n–F 图线性等价。';
-      text('fitE', fitHint + (fitShown ? ' ' + fitShown.note : ''));
       text('reportE', result.ready ? sig(result.E / 1e9, 3) + ' GPa' + (state.demo ? '（演示）' : '') : '待完成');
       if (result.uncertainty) {
         var u = result.uncertainty;
@@ -722,8 +714,8 @@
       document.body.appendChild(a); a.click(); a.remove(); setTimeout(function () { URL.revokeObjectURL(url); }, 2000);
     }
     function exportCSV() {
-      download(exportDataCSV(state), 'text/csv;charset=utf-8;', '杨氏模量_' + (state.demo ? '演示数据' : '实验记录') + '_' + new Date().toISOString().slice(0, 10) + '.csv');
-      text('toast', '已导出包含原始记录、误差限、逐差、拟合与结果的 CSV，可再次导入。');
+      download(exportDataCSV(state, false), 'text/csv;charset=utf-8;', '杨氏模量_' + (state.demo ? '演示数据' : '实验记录') + '_' + new Date().toISOString().slice(0, 10) + '.csv');
+      text('toast', '已导出包含原始记录、误差限、逐差与结果的 CSV，可再次导入。');
     }
     function importFile(file) {
       if (!file) return;
@@ -833,7 +825,7 @@
       getResult: function () { return calculate(state); },
       setData: function (data) { editRevision++; undo = normalize(state); state = normalize(data); applyState(); save(); wrapper.querySelector('[data-action="undo"]').hidden = false; },
       reset: function () { editRevision++; undo = normalize(state); state = blankState(); state.plotStyle = undo.plotStyle; applyState(); save(); wrapper.querySelector('[data-action="undo"]').hidden = false; },
-      destroy: function () { destroyed = true; clearTimeout(saveTimer); global.removeEventListener('afterprint', printCleanup); wrapper.remove(); }
+      destroy: function () { destroyed = true; if(plotController) plotController.destroy(); clearTimeout(saveTimer); global.removeEventListener('afterprint', printCleanup); wrapper.remove(); }
     };
   }
   global.YoungData = { mount: mount, calculate: calculate, demoData: demoData, storageKey: STORAGE_KEY, csvTemplate: csvTemplate, exportCSV: exportDataCSV, parseCSV: parseCSV, graphSVG: function (state) { var normalized = normalize(state); return graphMarkup(calculate(normalized), normalized.fields, 'young-data-export', normalized.plotStyle); }, normalize: normalize, maxCSVBytes: MAX_CSV_BYTES, formatMean: meanDisplay, formatMeasurement: roundedMeasurement, formatDifferences: function (state) { var normalized = normalize(state); return differenceDisplay(calculate(normalized), normalized.fields); }, formatFit: function (state) { var normalized = normalize(state); return fitDisplay(calculate(normalized), normalized.fields); } };
